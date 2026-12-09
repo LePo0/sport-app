@@ -7,6 +7,8 @@ import { BarlowCondensed_600SemiBold, BarlowCondensed_700Bold } from '@expo-goog
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useDatabaseMigrations } from '../hooks/useDatabaseMigrations';
+import { findAllExercises } from '../db/queries/exerciseDao';
+import { deleteOrphanMediaFiles } from '../services/mediaFiles';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { FullScreenMessage } from '../components/FullScreenMessage';
 import { Icon } from '../components/ui/Icon';
@@ -79,6 +81,14 @@ export default function RootLayout() {
     useEffect(() => {
         if (isReady) SplashScreen.hide();
     }, [isReady]);
+
+    // Ménage en arrière-plan, une fois la base prête : médias qu'aucun exercice ne référence
+    useEffect(() => {
+        if (!isSuccess) return;
+        deleteOrphanMediaFiles(async () => (await findAllExercises()).map((exercise) => exercise.mediaPath)).catch(
+            console.error
+        );
+    }, [isSuccess]);
 
     if (!isReady) return null;
 
