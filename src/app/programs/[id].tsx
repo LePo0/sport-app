@@ -224,27 +224,14 @@ export default function ProgramFormScreen() {
         setDialog({ kind: 'discard', targetPath });
     };
 
+    // Retour système (bouton Android, geste) : même garde que le bouton Retour.
+    // Pas de garde sur les onglets : la barre d'onglets est masquée dans l'éditeur.
     useEffect(() => {
-        const unsubscribeBeforeRemove = navigation.addListener('beforeRemove', (event: any) => {
+        return navigation.addListener('beforeRemove', (event: any) => {
             if (isInternalNavigationRef.current || isSaving) return;
             event.preventDefault();
             handleCancel('/programs');
         });
-
-        const parent: any = navigation.getParent();
-        const unsubscribeTabPress = parent?.addListener('tabPress', (event: any) => {
-            if (isInternalNavigationRef.current || isSaving) return;
-            event.preventDefault();
-            const state = parent.getState();
-            const route = state.routes.find((item: any) => item.key === event.target);
-            const targetPath = route?.name === 'exercises' ? '/exercises' : '/programs';
-            handleCancel(targetPath);
-        });
-
-        return () => {
-            unsubscribeBeforeRemove();
-            unsubscribeTabPress?.();
-        };
     }, [navigation, isSaving, hasUnsavedChanges, name, rounds, restBetweenRounds, steps, initialName, initialRounds, initialRestBetweenRounds, initialSteps]);
 
     const roundsValue = parseInt(rounds) || ROUNDS_MIN;
