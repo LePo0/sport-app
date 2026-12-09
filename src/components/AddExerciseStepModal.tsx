@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Modal, View, Text, TextInput, Pressable, FlatList, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Exercise } from '../types/exercise';
+import { StepWithExercise } from '../types/program';
 import { MetricType } from '../types/enums';
 import { colors } from '../theme/colors';
 import { fonts, type } from '../theme/typography';
@@ -22,9 +23,13 @@ interface Props {
         restAfterExerciseSeconds: number
     ) => void;
     onCancel: () => void;
+    /** Étape à modifier : champs préremplis, titre et bouton adaptés. */
+    initialStep?: StepWithExercise | null;
 }
 
-export function AddExerciseStepModal({ visible, exercises, onAdd, onCancel }: Props) {
+const toField = (value: number | null | undefined) => (value == null ? '' : String(value));
+
+export function AddExerciseStepModal({ visible, exercises, onAdd, onCancel, initialStep = null }: Props) {
     const insets = useSafeAreaInsets();
     const [selected, setSelected] = useState<Exercise | null>(null);
     const [sets, setSets] = useState('');
@@ -33,10 +38,29 @@ export function AddExerciseStepModal({ visible, exercises, onAdd, onCancel }: Pr
     const [restAfterSet, setRestAfterSet] = useState('');
     const [restAfterExercise, setRestAfterExercise] = useState('');
 
+    const isEditing = !!initialStep;
+
     useEffect(() => {
         if (!visible) {
             setSelected(null); setSets(''); setReps(''); setDuration('');
             setRestAfterSet(''); setRestAfterExercise('');
+            return;
+        }
+        if (initialStep) {
+            // Exercice supprimé entre-temps : on garde celui de l'étape pour pouvoir l'éditer
+            const exercise = exercises.find((item) => item.id === initialStep.exerciseId) ?? (initialStep.exerciseId ? {
+                id: initialStep.exerciseId,
+                name: initialStep.exerciseName ?? 'Exercice supprimé',
+                metricType: initialStep.exerciseMetricType ?? MetricType.REPS,
+                mediaPath: initialStep.mediaPath ?? null,
+                mediaType: initialStep.mediaType ?? null,
+            } : null);
+            setSelected(exercise);
+            setSets(toField(initialStep.sets));
+            setReps(toField(initialStep.reps));
+            setDuration(toField(initialStep.durationSeconds));
+            setRestAfterSet(toField(initialStep.restAfterSetSeconds));
+            setRestAfterExercise(toField(initialStep.restAfterExerciseSeconds));
         }
     }, [visible]);
 
@@ -46,11 +70,13 @@ export function AddExerciseStepModal({ visible, exercises, onAdd, onCancel }: Pr
 
     const handleAdd = () => {
         if (!selected) return;
+        // Seuls les champs du type de l'exercice choisi comptent (on a pu changer d'exercice)
+        const isReps = selected.metricType === MetricType.REPS;
         onAdd(
             selected.id,
-            parseInt(sets) || null,
-            parseInt(reps) || null,
-            parseInt(duration) || null,
+            isReps ? parseInt(sets) || null : null,
+            isReps ? parseInt(reps) || null : null,
+            isReps ? null : parseInt(duration) || null,
             parseInt(restAfterSet) || 0,
             parseInt(restAfterExercise) || 0
         );
@@ -60,7 +86,9 @@ export function AddExerciseStepModal({ visible, exercises, onAdd, onCancel }: Pr
         <Modal transparent animationType="slide" visible={visible} onRequestClose={onCancel} statusBarTranslucent>
             <View style={s.overlay}>
                 <View style={[s.sheet, { paddingBottom: space.xl + Math.max(insets.bottom, space.md) }]}>
-                    <Text style={s.title} accessibilityRole="header">Ajouter un exercice</Text>
+                    <Text style={s.title} accessibilityRole="header">
+                        {isEditing ? "Modifier l'exercice" : 'Ajouter un exercice'}
+                    </Text>
 
                     <SectionLabel>Exercice</SectionLabel>
                     <FlatList
@@ -110,7 +138,7 @@ export function AddExerciseStepModal({ visible, exercises, onAdd, onCancel }: Pr
 
                     <View style={s.actions}>
                         <SecondaryButton label="Annuler" onPress={onCancel} style={s.action} />
-                        <PrimaryButton label="Ajouter" onPress={handleAdd} disabled={!canAdd} style={s.action} />
+                        <PrimaryButton label={isEditing ? 'Valider' : 'Ajouter'} onPress={handleAdd} disabled={!canAdd} style={s.action} />
                     </View>
                 </View>
             </View>

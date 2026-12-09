@@ -297,6 +297,78 @@ describe('Éditeur de programme', () => {
         });
     });
 
+    describe("modification d'une étape", () => {
+        const fieldValue = (label: string) => screen.getByLabelText(label).props.value;
+
+        it("rouvre la fenêtre préremplie avec les valeurs de l'étape", async () => {
+            givenExistingProgram();
+            await openEditor('p1');
+
+            await fireEvent.press(screen.getByText('Pompes'));
+
+            expect(dialogTitle("Modifier l'exercice")).toBeOnTheScreen();
+            expect(screen.getByRole('radio', { name: /^Pompes/, selected: true })).toBeOnTheScreen();
+            expect(fieldValue('Séries')).toBe('3');
+            expect(fieldValue('Répétitions')).toBe('12');
+            expect(fieldValue('Repos entre séries (s)')).toBe('30');
+            expect(fieldValue('Repos après (s)')).toBe('60');
+        });
+
+        it("remplace l'étape à sa place avec les nouvelles valeurs", async () => {
+            givenExistingProgram();
+            await openEditor('p1');
+
+            await fireEvent.press(screen.getByText('Pompes'));
+            await fireEvent.changeText(screen.getByLabelText('Répétitions'), '15');
+            await press('Valider');
+
+            expect(dialogTitle("Modifier l'exercice")).toBeNull();
+            expect(screen.getByText('15 rép.')).toBeOnTheScreen();
+            expect(screen.queryByText('12 rép.')).toBeNull();
+
+            await press('Enregistrer');
+            await flush();
+            expect(savedSteps()).toEqual([
+                { programId: 'p1', exerciseId: 'e1', orderIndex: 0, sets: 3, reps: 15, durationSeconds: null, restAfterSetSeconds: 30, restAfterExerciseSeconds: 60 },
+                expect.objectContaining({ exerciseId: 'e2', orderIndex: 1 }),
+            ]);
+        });
+
+        it("permet de changer d'exercice, sans garder les valeurs de l'ancien type", async () => {
+            givenExistingProgram();
+            await openEditor('p1');
+
+            await fireEvent.press(screen.getByText('Pompes'));
+            await fireEvent.press(screen.getByRole('radio', { name: /^Gainage/ }));
+            await fireEvent.changeText(screen.getByLabelText('Durée (s)'), '40');
+            await press('Valider');
+
+            expect(screen.getAllByText(/^(Pompes|Gainage)$/).map((node) => node.props.children)).toEqual(['Gainage', 'Gainage']);
+            expect(screen.getByText('40 s')).toBeOnTheScreen();
+
+            await press('Enregistrer');
+            await flush();
+            expect(savedSteps()[0]).toEqual(expect.objectContaining({
+                exerciseId: 'e2', orderIndex: 0, sets: null, reps: null, durationSeconds: 40,
+            }));
+        });
+
+        it("ne change rien si on annule, et l'ajout repart d'un formulaire vide", async () => {
+            givenExistingProgram();
+            await openEditor('p1');
+
+            await fireEvent.press(screen.getByText('Pompes'));
+            await fireEvent.changeText(screen.getByLabelText('Répétitions'), '99');
+            await press('Annuler');
+
+            expect(screen.getByText('12 rép.')).toBeOnTheScreen();
+
+            await press('+ Exercice');
+            expect(dialogTitle('Ajouter un exercice')).toBeOnTheScreen();
+            expect(screen.queryByRole('radio', { selected: true })).toBeNull();
+        });
+    });
+
     describe('modification', () => {
         it('charge le programme existant', async () => {
             givenExistingProgram();

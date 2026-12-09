@@ -49,6 +49,7 @@ export default function ProgramFormScreen() {
     const [allExercises, setAllExercises] = useState<Exercise[]>([]);
     const [isSaving, setIsSaving] = useState(false);
     const [showExerciseModal, setShowExerciseModal] = useState(false);
+    const [editingStep, setEditingStep] = useState<StepWithExercise | null>(null);
     const [dialog, setDialog] = useState<Dialog>(null);
     const [initialName, setInitialName] = useState('');
     const [initialRounds, setInitialRounds] = useState('1');
@@ -194,6 +195,36 @@ export default function ProgramFormScreen() {
         ]);
     };
 
+    const handleUpdateStep = (
+        exerciseId: string, sets: number | null, reps: number | null, durationSeconds: number | null,
+        restAfterSetSeconds: number, restAfterExerciseSeconds: number
+    ) => {
+        const stepId = editingStep?.id;
+        setEditingStep(null);
+        const exercise = allExercises.find((item) => item.id === exerciseId);
+        setSteps((prev) => prev.map((item) => (item.id !== stepId ? item : {
+            ...item,
+            exerciseId,
+            sets,
+            reps,
+            durationSeconds,
+            restAfterSetSeconds,
+            restAfterExerciseSeconds,
+            // Exercice supprimé de la bibliothèque : on garde ce que l'étape en savait
+            ...(exercise ? {
+                exerciseName: exercise.name,
+                exerciseMetricType: exercise.metricType,
+                mediaPath: exercise.mediaPath ?? null,
+                mediaType: exercise.mediaType ?? null,
+            } : {}),
+        })));
+    };
+
+    const closeStepModal = () => {
+        setShowExerciseModal(false);
+        setEditingStep(null);
+    };
+
     const handleReorder = (from: number, to: number) => {
         setSteps((prev) => {
             if (from < 0 || to < 0 || from >= prev.length || to >= prev.length) return prev;
@@ -311,6 +342,7 @@ export default function ProgramFormScreen() {
                                     <StepRow
                                         index={idx + 1}
                                         {...describeStep(step)}
+                                        onPress={() => setEditingStep(step)}
                                         onLongPress={() => setDialog({ kind: 'deleteStep', step })}
                                         style={isDragging ? s.stepDragging : undefined}
                                         trailing={
@@ -337,15 +369,16 @@ export default function ProgramFormScreen() {
                 )}
                 <SecondaryButton label="+ Exercice" onPress={() => setShowExerciseModal(true)} style={s.addButton} />
                 {steps.length > 0 ? (
-                    <Text style={s.hint}>Appui long sur une étape pour la retirer.</Text>
+                    <Text style={s.hint}>Touchez une étape pour la modifier, appui long pour la retirer.</Text>
                 ) : null}
             </View>
 
             <AddExerciseStepModal
-                visible={showExerciseModal}
+                visible={showExerciseModal || !!editingStep}
                 exercises={allExercises}
-                onAdd={handleAddExercise}
-                onCancel={() => setShowExerciseModal(false)}
+                initialStep={editingStep}
+                onAdd={editingStep ? handleUpdateStep : handleAddExercise}
+                onCancel={closeStepModal}
             />
 
             <ConfirmDialog
