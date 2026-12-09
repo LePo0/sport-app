@@ -84,8 +84,6 @@ const styles = StyleSheet.create({
     },
     pickButton: {
         backgroundColor: colors.accentPrimary,
-        borderWidth: 2,
-        borderColor: 'rgba(255,255,255,0.2)',
     },
     pickButtonText: {
         fontSize: 13,

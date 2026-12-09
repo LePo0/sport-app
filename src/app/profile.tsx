@@ -224,7 +224,7 @@ const s = StyleSheet.create({
     sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.accentPrimary, marginTop: 8, marginBottom: 12 },
     label: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6 },
     input: { backgroundColor: colors.surfaceElevated, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: colors.textPrimary },
-    primaryButton: { marginTop: 12, minHeight: 48, borderRadius: 8, backgroundColor: colors.accentPrimary, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,0.25)' },
+    primaryButton: { marginTop: 12, minHeight: 48, borderRadius: 8, backgroundColor: colors.accentPrimary, alignItems: 'center', justifyContent: 'center' },
     primaryButtonText: { color: colors.background, fontSize: 14, fontWeight: '700' },
     buttonDisabled: { opacity: 0.5 },
     bmiValue: { color: colors.accentPrimary, fontSize: 42, fontWeight: '700', textAlign: 'center', marginBottom: 8 },

@@ -51,7 +51,7 @@ export function ConfirmDialog({
 const styles = StyleSheet.create({
     overlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.75)',
+        backgroundColor: colors.overlay,
         justifyContent: 'center',
         alignItems: 'center',
         paddingHorizontal: 32,

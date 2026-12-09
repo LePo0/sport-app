@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Barre d'onglets</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav aria-label="Navigation principale" style="width: 390px; height: 84px; box-sizing: border-box; padding: 0 8px 12px; background: #0D1217; box-shadow: inset 0 1px 0 #1A222C; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); font-family: Inter, system-ui, sans-serif">
+<sc-for list="{{tabs}}" as="tab" hint-placeholder-count="4">
+<a href="{{tab.href}}" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; padding-top: 0; color: {{tab.color}}">
+<span style="width: 28px; height: 3px; border-radius: 0 0 3px 3px; background: {{tab.bar}}; box-shadow: {{tab.glow}}"></span>
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-top: 6px"><path d="{{tab.d}}"></path></svg>
+<span style="font-size: 11px; font-weight: {{tab.weight}}; letter-spacing: 0.02em">{{tab.label}}</span>
+</a>
+</sc-for>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["exercices","programmes","seances","profil"],"default":"programmes"},"$preview":{"width":390,"height":84}}'>
+class Component extends DCLogic {
+renderVals() {
+const active = this.props.active ?? 'programmes';
+const defs = [
+{ id: 'exercices', label: 'Exercices', href: '/Exercices.dc.html', d: 'M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12' },
+{ id: 'programmes', label: 'Programmes', href: '/Programmes.dc.html', d: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01' },
+{ id: 'seances', label: 'Séances', href: '/Seances.dc.html', d: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4' },
+{ id: 'profil', label: 'Profil', href: '/Profil.dc.html', d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6' }
+];
+return { tabs: defs.map((t) => {
+const on = t.id === active;
+return { ...t, color: on ? '#26E6FF' : '#8B9AA9', bar: on ? '#26E6FF' : 'transparent', glow: on ? '0 0 12px rgba(38,230,255,0.9)' : 'none', weight: on ? 600 : 500 };
+}) };
+}
+}
+</script>
+</body>
+</html>

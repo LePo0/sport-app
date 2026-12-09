@@ -379,7 +379,7 @@ const s = StyleSheet.create({
     inputShort: { width: 100 },
     emptyHint: { fontSize: 13, color: colors.textSecondary, fontStyle: 'italic', marginBottom: 12 },
     stepCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 8, padding: 12, marginBottom: 8, borderWidth: 1, borderColor: colors.borderAccent },
-    stepCardDragging: { borderColor: colors.accentPrimary, backgroundColor: colors.surfaceElevated, shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
+    stepCardDragging: { borderColor: colors.accentPrimary, backgroundColor: colors.surfaceElevated },
     dragHandle: { paddingVertical: 8, paddingRight: 10, justifyContent: 'center' },
     dragHandleIcon: { color: colors.textSecondary },
     stepInfo: { flex: 1 },
@@ -400,7 +400,7 @@ const s = StyleSheet.create({
     footerActions: { flexDirection: 'row', gap: 12 },
     cancelBtn: { flex: 1, paddingVertical: 14, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceElevated, alignItems: 'center' },
     cancelBtnText: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-    saveBtn: { flex: 1, paddingVertical: 14, borderRadius: 8, backgroundColor: colors.accentPrimary, alignItems: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,0.25)' },
+    saveBtn: { flex: 1, paddingVertical: 14, borderRadius: 8, backgroundColor: colors.accentPrimary, alignItems: 'center' },
     saveBtnDisabled: { opacity: 0.5 },
     saveBtnText: { fontSize: 15, fontWeight: '700', color: colors.background },
 });

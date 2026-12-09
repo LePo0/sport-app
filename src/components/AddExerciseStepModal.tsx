@@ -130,7 +130,7 @@ export function AddExerciseStepModal({ visible, exercises, onAdd, onCancel }: Pr
 }
 
 const s = StyleSheet.create({
-    overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'flex-end' },
+    overlay: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
     sheet: { backgroundColor: colors.surfaceElevated, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingTop: 20, paddingHorizontal: 20, maxHeight: '85%' },
     title: { fontSize: 17, fontWeight: '700', color: colors.textPrimary, marginBottom: 16 },
     label: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6 },

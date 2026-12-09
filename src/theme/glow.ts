@@ -1,23 +1,19 @@
-import { ViewStyle } from 'react-native';
-import { colors } from './colors';
+/**
+ * Glow — un seul élément lumineux par écran : le bouton principal,
+ * ou l'étape en cours (segment de progression, anneau de repos, jour sélectionné).
+ * S'applique via `boxShadow` (nouvelle architecture, rendu coloré sur Android).
+ */
+export const glow = {
+    primary: '0 0 28px rgba(38,230,255,0.35)',
+    player: '0 0 32px rgba(38,230,255,0.40)',
+    active: '0 0 10px rgba(38,230,255,0.80)', // segment courant, onglet actif
+    selectedDay: '0 0 16px rgba(38,230,255,0.60)',
+    rest: '0 0 14px rgba(255,181,71,0.45)',
+} as const;
 
-type GlowStyle = Pick<ViewStyle,
-    'shadowColor' | 'shadowOffset' | 'shadowOpacity' | 'shadowRadius' | 'elevation'
->;
-
-const makeGlow = (color: string, opacity: number, radius: number, elevation: number): GlowStyle => ({
-    shadowColor: color,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: opacity,
-    shadowRadius: radius,
-    elevation,
-});
-
-export const glowSm = (color: string = colors.accentPrimary): GlowStyle =>
-    makeGlow(color, 0.6, 6, 5);
-
-export const glowMd = (color: string = colors.accentPrimary): GlowStyle =>
-    makeGlow(color, 0.8, 14, 12);
-
-export const glowLg = (color: string = colors.accentPrimary): GlowStyle =>
-    makeGlow(color, 1.0, 22, 18);
+/** Glow texte (temps total de l'écran de fin). */
+export const textGlow = {
+    textShadowColor: 'rgba(38,230,255,0.45)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 24,
+} as const;

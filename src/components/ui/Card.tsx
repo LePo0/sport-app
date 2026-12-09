@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
 import { colors } from '../../theme/colors';
-import { glowSm } from '../../theme/glow';
+import { glow } from '../../theme/glow';
 
 interface CardProps {
     children: React.ReactNode;
@@ -19,7 +19,7 @@ export function Card({ children, elevated = false, accent = false, style }: Card
                 styles.base,
                 elevated && styles.elevated,
                 accent && styles.accent,
-                accent && glowSm(),
+                accent && { boxShadow: glow.active },
                 style,
             ]}
         >

@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { colors } from '../../theme/colors';
-import { glowMd } from '../../theme/glow';
+import { glow } from '../../theme/glow';
 
 export const exerciseEditStyles = StyleSheet.create({
     container: {
@@ -71,9 +71,7 @@ export const exerciseEditStyles = StyleSheet.create({
     },
     saveButton: {
         backgroundColor: colors.accentPrimary,
-        borderWidth: 2,
-        borderColor: 'rgba(255,255,255,0.25)',
-        ...glowMd(),
+        boxShadow: glow.primary,
     },
     saveButtonDisabled: {
         backgroundColor: colors.disabled,

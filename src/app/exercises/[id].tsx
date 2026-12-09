@@ -210,7 +210,7 @@ export default function ExerciseEditScreen() {
                         placeholder="ex : Pompes, Squats, Course"
                         value={formData.name}
                         onChangeText={(text) => setFormData((prev) => ({ ...prev, name: text }))}
-                        placeholderTextColor="#999"
+                        placeholderTextColor={colors.text2}
                     />
                 </View>
 
@@ -245,7 +245,7 @@ export default function ExerciseEditScreen() {
                     disabled={isSaving}
                 >
                     {isSaving ? (
-                        <ActivityIndicator size="small" color="#fff" />
+                        <ActivityIndicator size="small" color={colors.onAccent} />
                     ) : (
                         <Text style={exerciseEditStyles.saveButtonText}>{isEditMode ? 'Modifier' : 'Créer'}</Text>
                     )}

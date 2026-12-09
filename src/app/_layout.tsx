@@ -1,12 +1,18 @@
-import React from 'react';
-import { View, Text, ActivityIndicator } from 'react-native';
+import React, { useEffect } from 'react';
+import { View, Text } from 'react-native';
+import * as SplashScreen from 'expo-splash-screen';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
-import { useFonts, Orbitron_400Regular, Orbitron_600SemiBold, Orbitron_700Bold } from '@expo-google-fonts/orbitron';
+import { useFonts } from 'expo-font';
+import { BarlowCondensed_600SemiBold, BarlowCondensed_700Bold } from '@expo-google-fonts/barlow-condensed';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDatabaseMigrations } from '../hooks/useDatabaseMigrations';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { colors } from '../theme/colors';
+
+// Garde le splash natif jusqu'au chargement des polices et de la base
+SplashScreen.preventAutoHideAsync();
 
 function AppTabs() {
     const insets = useSafeAreaInsets();
@@ -81,16 +87,21 @@ function AppTabs() {
 }
 
 export default function RootLayout() {
-    const [fontsLoaded] = useFonts({ Orbitron_400Regular, Orbitron_600SemiBold, Orbitron_700Bold });
+    const [fontsLoaded, fontError] = useFonts({
+        BarlowCondensed_600SemiBold,
+        BarlowCondensed_700Bold,
+        Inter_400Regular,
+        Inter_500Medium,
+        Inter_600SemiBold,
+    });
     const { isLoading, isSuccess, isError, error } = useDatabaseMigrations();
-    if (!fontsLoaded || isLoading) {
-        return (
-            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background }}>
-                <ActivityIndicator size="large" color={colors.accentPrimary} />
-                <Text style={{ marginTop: 12, fontSize: 14, color: colors.textSecondary }}>Initialisation...</Text>
-            </View>
-        );
-    }
+    const isReady = (fontsLoaded || !!fontError) && !isLoading;
+
+    useEffect(() => {
+        if (isReady) SplashScreen.hide();
+    }, [isReady]);
+
+    if (!isReady) return null;
 
     if (isError) {
         return (

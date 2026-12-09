@@ -8,7 +8,7 @@ import {
     TextStyle,
 } from 'react-native';
 import { colors } from '../../theme/colors';
-import { glowMd } from '../../theme/glow';
+import { glow } from '../../theme/glow';
 
 interface ButtonProps {
     label: string;
@@ -27,7 +27,7 @@ export function Button({ label, onPress, variant = 'primary', loading = false, d
             style={[
                 styles.base,
                 styles[variant],
-                isActive && variant === 'secondary' && glowMd(),
+                isActive && variant === 'primary' && { boxShadow: glow.primary },
                 (disabled || loading) && styles.disabledOverlay,
                 style,
             ]}

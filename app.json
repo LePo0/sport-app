@@ -38,7 +38,15 @@
       ],
       "expo-image",
       "expo-video",
-      "expo-audio"
+      "expo-audio",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0A0E12",
+          "image": "./assets/icon.png",
+          "imageWidth": 120
+        }
+      ]
     ],
     "extra": {
       "router": {},

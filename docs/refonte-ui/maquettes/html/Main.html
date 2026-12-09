@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design system — Néon maîtrisé</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0A0E12}
+a{color:#26E6FF}a:hover{color:#8FF3FF}
+</style>
+<style>body{background:#05080B;display:flex;justify-content:center;padding:24px}</style>
+</head>
+<body>
+<div style="width: 1280px; height: 1300px; box-sizing: border-box; padding: 64px; background: #0A0E12; color: #EAF0F5; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 48px">
+
+<header style="display: flex; justify-content: space-between; align-items: flex-end; gap: 48px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<p style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #8B9AA9">App sport · Design system v2</p>
+<h1 style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 80px; line-height: 0.95; letter-spacing: -0.01em">Néon maîtrisé</h1>
+</div>
+<p style="margin: 0; max-width: 520px; font-size: 16px; line-height: 1.55; color: #8B9AA9">On garde le fond #0A0E12 (les vidéos sont exportées dessus) et le cyan. Ce qui change : la lumière devient rare, donc elle a un sens. Un seul élément brille par écran, et c'est celui sur lequel on doit taper.</p>
+</header>
+
+<section style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+<div style="background: #121820; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 8px">
+<p style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 32px; color: #26E6FF">01</p>
+<p style="margin: 0; font-size: 16px; font-weight: 600">Le cyan = l'action</p>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #8B9AA9">Bouton principal, onglet actif, étape en cours. Jamais pour un titre ou un libellé.</p>
+</div>
+<div style="background: #121820; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 8px">
+<p style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 32px; color: #26E6FF">02</p>
+<p style="margin: 0; font-size: 16px; font-weight: 600">Les chiffres sont les héros</p>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #8B9AA9">Reps, temps, IMC en Barlow Condensed très grand. Le texte autour reste petit et gris.</p>
+</div>
+<div style="background: #121820; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 8px">
+<p style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 32px; color: #26E6FF">03</p>
+<p style="margin: 0; font-size: 16px; font-weight: 600">Des surfaces, pas des cadres</p>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #8B9AA9">Fonds légèrement plus clairs, aucune bordure. La suppression passe par un mode édition, pas une corbeille par ligne.</p>
+</div>
+</section>
+
+<section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px">
+
+<div style="display: flex; flex-direction: column; gap: 40px">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #8B9AA9">Couleurs</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 56px; border-radius: 12px; background: #0A0E12; box-shadow: inset 0 0 0 1px #243040"></div><p style="margin: 0; font-size: 13px; font-weight: 600">bg · #0A0E12</p><p style="margin: 0; font-size: 12px; color: #8B9AA9">Fond, inchangé</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 56px; border-radius: 12px; background: #121820"></div><p style="margin: 0; font-size: 13px; font-weight: 600">surface · #121820</p><p style="margin: 0; font-size: 12px; color: #8B9AA9">Cartes, lignes</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 56px; border-radius: 12px; background: #1A222C"></div><p style="margin: 0; font-size: 13px; font-weight: 600">surface-2 · #1A222C</p><p style="margin: 0; font-size: 12px; color: #8B9AA9">Champs, chips</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 56px; border-radius: 12px; background: #26E6FF; box-shadow: 0 0 24px rgba(38,230,255,0.45)"></div><p style="margin: 0; font-size: 13px; font-weight: 600">accent · #26E6FF</p><p style="margin: 0; font-size: 12px; color: #8B9AA9">Action, actif, effort</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 56px; border-radius: 12px; background: #FFB547"></div><p style="margin: 0; font-size: 13px; font-weight: 600">repos · #FFB547</p><p style="margin: 0; font-size: 12px; color: #8B9AA9">Pauses uniquement</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 56px; border-radius: 12px; background: #FF5D6C"></div><p style="margin: 0; font-size: 13px; font-weight: 600">danger · #FF5D6C</p><p style="margin: 0; font-size: 12px; color: #8B9AA9">Dialogues de suppression</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 56px; border-radius: 12px; background: #EAF0F5"></div><p style="margin: 0; font-size: 13px; font-weight: 600">text · #EAF0F5</p><p style="margin: 0; font-size: 12px; color: #8B9AA9">Texte principal</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 56px; border-radius: 12px; background: #8B9AA9"></div><p style="margin: 0; font-size: 13px; font-weight: 600">text-2 · #8B9AA9</p><p style="margin: 0; font-size: 12px; color: #8B9AA9">Libellés, méta</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 56px; border-radius: 12px; background: #243040"></div><p style="margin: 0; font-size: 13px; font-weight: 600">line · #243040</p><p style="margin: 0; font-size: 12px; color: #8B9AA9">Séparateurs rares</p></div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #8B9AA9">Typographie</h2>
+<div style="display: flex; align-items: baseline; gap: 20px"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 72px; line-height: 1">0:45</span><span style="font-size: 13px; color: #8B9AA9">display · Barlow Condensed 700 · 72–120</span></div>
+<div style="display: flex; align-items: baseline; gap: 20px"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 34px; line-height: 1">Programmes</span><span style="font-size: 13px; color: #8B9AA9">title · Barlow Condensed 700 · 34</span></div>
+<div style="display: flex; align-items: baseline; gap: 20px"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 22px; line-height: 1">Fullbody</span><span style="font-size: 13px; color: #8B9AA9">heading · Barlow Condensed 600 · 22</span></div>
+<div style="display: flex; align-items: baseline; gap: 20px"><span style="font-size: 16px">Pompes, 10 répétitions</span><span style="font-size: 13px; color: #8B9AA9">body · Inter 400/500 · 16</span></div>
+<div style="display: flex; align-items: baseline; gap: 20px"><span style="font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #8B9AA9">Séquence</span><span style="font-size: 13px; color: #8B9AA9">label · Inter 600 · 12 · majuscules</span></div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #8B9AA9">Composants</h2>
+<div style="background: #121820; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<button style="height: 56px; border: 0; border-radius: 16px; background: #26E6FF; color: #061015; font-family: Inter, sans-serif; font-size: 16px; font-weight: 600; box-shadow: 0 0 28px rgba(38,230,255,0.35); display: flex; align-items: center; justify-content: center; gap: 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="#061015" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg>Lancer la séance</button>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<button style="height: 48px; border: 0; border-radius: 14px; background: #1A222C; color: #EAF0F5; font-family: Inter, sans-serif; font-size: 15px; font-weight: 500">Secondaire</button>
+<button style="height: 48px; border: 0; border-radius: 14px; background: transparent; color: #26E6FF; font-family: Inter, sans-serif; font-size: 15px; font-weight: 600">Texte</button>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="padding: 8px 14px; border-radius: 999px; background: #1A222C; font-size: 14px; font-weight: 500">2 tours</span>
+<span style="padding: 8px 14px; border-radius: 999px; background: #1A222C; font-size: 14px; font-weight: 500">60 s entre tours</span>
+<span style="padding: 8px 14px; border-radius: 999px; background: rgba(38,230,255,0.12); color: #26E6FF; font-size: 14px; font-weight: 600">Répétitions</span>
+<span style="padding: 8px 14px; border-radius: 999px; background: rgba(255,181,71,0.12); color: #FFB547; font-size: 14px; font-weight: 600">Repos</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-radius: 14px; background: #1A222C">
+<span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 18px; color: #8B9AA9; width: 24px">01</span>
+<span style="flex: 1; font-size: 16px; font-weight: 500">Pompes</span>
+<span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px">10<span style="font-size: 14px; color: #8B9AA9; font-weight: 500"> rép.</span></span>
+</div>
+<div style="display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-radius: 14px; background: transparent">
+<span style="width: 24px; display: flex; justify-content: center"><span style="width: 6px; height: 6px; border-radius: 3px; background: #FFB547"></span></span>
+<span style="flex: 1; font-size: 14px; color: #8B9AA9">Repos</span>
+<span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 20px; color: #FFB547">20 s</span>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; gap: 4px">
+<span style="flex: 1; height: 4px; border-radius: 2px; background: #26E6FF"></span>
+<span style="flex: 1; height: 4px; border-radius: 2px; background: #26E6FF"></span>
+<span style="flex: 1; height: 4px; border-radius: 2px; background: #26E6FF; box-shadow: 0 0 10px rgba(38,230,255,0.8)"></span>
+<span style="flex: 1; height: 4px; border-radius: 2px; background: #243040"></span>
+<span style="flex: 1; height: 4px; border-radius: 2px; background: #243040"></span>
+<span style="flex: 1; height: 4px; border-radius: 2px; background: #243040"></span>
+</div>
+<p style="margin: 0; font-size: 13px; color: #8B9AA9">Progression segmentée : une barre par étape, la courante brille.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<div><p style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 36px; line-height: 1">12</p><p style="margin: 4px 0 0; font-size: 12px; color: #8B9AA9">séances</p></div>
+<div><p style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 36px; line-height: 1">3 h 40</p><p style="margin: 4px 0 0; font-size: 12px; color: #8B9AA9">au total</p></div>
+<div><p style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 36px; line-height: 1">21,1</p><p style="margin: 4px 0 0; font-size: 12px; color: #8B9AA9">IMC</p></div>
+</div>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B9AA9">Rayons : 12 (petit), 14–16 (lignes, boutons), 20–24 (grandes cartes). Espacements sur une base de 4 : 8, 12, 16, 24, 32. Glow : uniquement sur le bouton principal et l'étape en cours.</p>
+</div>
+
+</section>
+</div>
+</body>
+</html>

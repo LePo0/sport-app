@@ -91,7 +91,7 @@ export default function ProgramsListScreen() {
                     </ListCard>
                 )}
             />
-            <GlowRing borderRadius={28} size="lg" style={{ position: 'absolute', right: 16 - 7, bottom: (16 + insets.bottom) - 7 }}>
+            <GlowRing borderRadius={28} style={{ position: 'absolute', right: 16, bottom: 16 + insets.bottom }}>
                 <TouchableOpacity style={s.fab} onPress={() => router.push('/programs/new')}>
                     <Text style={s.fabText}>+</Text>
                 </TouchableOpacity>
@@ -114,6 +114,6 @@ const s = StyleSheet.create({
     name: { color: colors.textPrimary, fontSize: 15, fontWeight: '700', marginBottom: 4 },
     meta: { color: colors.textSecondary, fontSize: 12 },
     cardActions: { flexDirection: 'row', gap: 8, justifyContent: 'flex-end', paddingTop: 2 },
-    fab: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.accentPrimary, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,0.30)' },
+    fab: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.accentPrimary, justifyContent: 'center', alignItems: 'center' },
     fabText: { color: colors.background, fontSize: 28, fontWeight: '300' },
 });

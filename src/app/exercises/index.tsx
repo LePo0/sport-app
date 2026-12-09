@@ -127,7 +127,7 @@ export default function ExercisesListScreen() {
                 renderItem={renderExerciseItem}
                 contentContainerStyle={[styles.listContent, { paddingBottom: 100 + insets.bottom }]}
             />
-            <GlowRing borderRadius={28} size="lg" style={{ position: 'absolute', right: 16 - 7, bottom: (16 + insets.bottom) - 7 }}>
+            <GlowRing borderRadius={28} style={{ position: 'absolute', right: 16, bottom: 16 + insets.bottom }}>
                 <TouchableOpacity
                     style={styles.fab}
                     onPress={() => router.push('/exercises/new')}
@@ -230,8 +230,6 @@ const styles = StyleSheet.create({
         backgroundColor: colors.accentPrimary,
         justifyContent: 'center',
         alignItems: 'center',
-        borderWidth: 2,
-        borderColor: 'rgba(255,255,255,0.30)',
     },
     fabText: {
         color: colors.background,

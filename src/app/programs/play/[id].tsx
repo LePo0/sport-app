@@ -462,7 +462,7 @@ const s = StyleSheet.create({
     bottomActions: { flexDirection: 'row', gap: 12, marginTop: 16 },
     finishActions: { flexDirection: 'row', gap: 12, marginTop: 16 },
     flexButton: { flex: 1 },
-    primaryButton: { flex: 1, backgroundColor: colors.accentPrimary, borderRadius: 10, minHeight: 52, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,0.25)' },
+    primaryButton: { flex: 1, backgroundColor: colors.accentPrimary, borderRadius: 10, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
     primaryButtonText: { color: colors.background, fontSize: 15, fontWeight: '700' },
     secondaryButton: { flex: 1, backgroundColor: colors.surfaceElevated, borderRadius: 10, minHeight: 52, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
     secondaryButtonText: { color: colors.textPrimary, fontSize: 15, fontWeight: '700' },
