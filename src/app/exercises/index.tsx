@@ -7,6 +7,7 @@ import { radius, screenPadding, space } from '../../theme/layout';
 import { Exercise } from '../../types/exercise';
 import { MetricType } from '../../types/enums';
 import { watchExercises, deleteExerciseById, getProgramsUsingExercise } from '../../db/queries/exerciseDao';
+import { deleteFileIfExists } from '../../services/mediaFiles';
 import { ExerciseMedia } from '../../components/ExerciseMedia';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { Screen } from '../../components/ui/Screen';
@@ -21,6 +22,7 @@ type Filter = 'all' | MetricType;
 interface DeleteTarget {
     id: string;
     name: string;
+    mediaPath: string | null;
     programNames: string[];
 }
 
@@ -53,13 +55,20 @@ export default function ExercisesListScreen() {
 
     const askDelete = async (exercise: Exercise) => {
         const usedIn = await getProgramsUsingExercise(exercise.id);
-        setDeleteTarget({ id: exercise.id, name: exercise.name, programNames: usedIn.map((p) => p.programName) });
+        setDeleteTarget({
+            id: exercise.id,
+            name: exercise.name,
+            mediaPath: exercise.mediaPath ?? null,
+            programNames: usedIn.map((p) => p.programName),
+        });
     };
 
     const confirmDelete = async () => {
         if (!deleteTarget) return;
         try {
             await deleteExerciseById(deleteTarget.id);
+            // Seulement une fois l'exercice supprimé : son média n'est plus référencé nulle part
+            if (deleteTarget.mediaPath) await deleteFileIfExists(deleteTarget.mediaPath).catch(console.error);
         } catch (error) {
             console.error(error);
         } finally {

@@ -4,6 +4,7 @@ import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testin
 import ExercisesLayout from '../app/exercises/_layout';
 import ExercisesListScreen from '../app/exercises/index';
 import { deleteExerciseById, getProgramsUsingExercise, watchExercises } from '../db/queries/exerciseDao';
+import { deleteFileIfExists } from '../services/mediaFiles';
 import { Exercise } from '../types/exercise';
 import { MediaType, MetricType } from '../types/enums';
 
@@ -14,10 +15,12 @@ jest.mock('../db/queries/exerciseDao', () => ({
 }));
 // expo-video / expo-image : le média n'est pas l'objet de ces tests
 jest.mock('../components/ExerciseMedia', () => ({ ExerciseMedia: () => null }));
+jest.mock('../services/mediaFiles', () => ({ deleteFileIfExists: jest.fn() }));
 
 const mockWatch = jest.mocked(watchExercises);
 const mockDelete = jest.mocked(deleteExerciseById);
 const mockUsage = jest.mocked(getProgramsUsingExercise);
+const mockDeleteFile = jest.mocked(deleteFileIfExists);
 
 const pompes: Exercise = { id: 'e1', name: 'Pompes', metricType: MetricType.REPS, mediaPath: 'file:///pompes.mp4', mediaType: MediaType.VIDEO };
 const gainage: Exercise = { id: 'e2', name: 'Gainage', metricType: MetricType.TIME, mediaPath: null, mediaType: null };
@@ -64,6 +67,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     mockDelete.mockResolvedValue();
     mockUsage.mockResolvedValue([]);
+    mockDeleteFile.mockResolvedValue();
 });
 
 describe('Exercices', () => {
@@ -203,6 +207,32 @@ describe('Exercices', () => {
             expect(visibleNames()).toEqual(['Pompes', 'Élévations latérales']);
         });
 
+        it('supprime aussi le fichier média de l’exercice', async () => {
+            givenExercises(all);
+            await openExercises();
+
+            await longPress('Pompes');
+            press('Supprimer');
+            await act(async () => {});
+
+            expect(mockDelete).toHaveBeenCalledWith('e1');
+            expect(mockDeleteFile).toHaveBeenCalledWith('file:///pompes.mp4');
+            // Le fichier ne part qu'une fois l'exercice supprimé de la base
+            expect(mockDelete.mock.invocationCallOrder[0]).toBeLessThan(mockDeleteFile.mock.invocationCallOrder[0]);
+        });
+
+        it('ne touche à aucun fichier pour un exercice sans média', async () => {
+            givenExercises(all);
+            await openExercises();
+
+            await longPress('Gainage');
+            press('Supprimer');
+            await act(async () => {});
+
+            expect(mockDelete).toHaveBeenCalledWith('e2');
+            expect(mockDeleteFile).not.toHaveBeenCalled();
+        });
+
         it('prévient quand l’exercice est utilisé dans des programmes', async () => {
             givenExercises(all);
             mockUsage.mockResolvedValue([
@@ -228,6 +258,7 @@ describe('Exercices', () => {
             press('Annuler');
 
             expect(mockDelete).not.toHaveBeenCalled();
+            expect(mockDeleteFile).not.toHaveBeenCalled();
             expect(screen.queryByRole('header', { name: "Supprimer l'exercice ?" })).toBeNull();
         });
 
@@ -243,6 +274,8 @@ describe('Exercices', () => {
 
             expect(errorSpy).toHaveBeenCalled();
             expect(screen.queryByRole('header', { name: "Supprimer l'exercice ?" })).toBeNull();
+            // L'exercice existe toujours : son média doit rester
+            expect(mockDeleteFile).not.toHaveBeenCalled();
             errorSpy.mockRestore();
         });
     });

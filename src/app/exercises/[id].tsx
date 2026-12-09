@@ -13,6 +13,7 @@ import {
 } from '../../db/queries/exerciseDao';
 import { MetricTypeToggle } from '../../components/MetricTypeToggle';
 import { MediaPicker } from '../../components/MediaPicker';
+import { deleteFileIfExists, MEDIA_DIRECTORY } from '../../services/mediaFiles';
 import { colors } from '../../theme/colors';
 import { type } from '../../theme/typography';
 import { space } from '../../theme/layout';
@@ -53,7 +54,7 @@ export default function ExerciseEditScreen() {
     useEffect(() => {
         return () => {
             const draft = draftMediaPathRef.current;
-            if (draft) deleteIfExists(draft).catch(console.error);
+            if (draft) deleteFileIfExists(draft).catch(console.error);
         };
     }, []);
 
@@ -118,14 +119,14 @@ export default function ExerciseEditScreen() {
             try {
                 await FileSystem.copyAsync({ from: asset.uri, to: nextPath });
             } catch (copyError) {
-                await deleteIfExists(nextPath).catch(() => {}); // copie partielle
+                await deleteFileIfExists(nextPath).catch(() => {}); // copie partielle
                 throw copyError;
             }
 
             // Une copie précédente jamais enregistrée n'est référencée nulle part
             const previousDraft = draftMediaPathRef.current;
             draftMediaPathRef.current = nextPath;
-            if (previousDraft) await deleteIfExists(previousDraft).catch(console.error);
+            if (previousDraft) await deleteFileIfExists(previousDraft).catch(console.error);
 
             setFormData((prev) => ({
                 ...prev,
@@ -145,7 +146,7 @@ export default function ExerciseEditScreen() {
         const draft = draftMediaPathRef.current;
         draftMediaPathRef.current = null;
         setFormData((prev) => ({ ...prev, mediaPath: null, mediaType: null }));
-        if (draft) await deleteIfExists(draft).catch(console.error);
+        if (draft) await deleteFileIfExists(draft).catch(console.error);
     };
 
     const handleSave = async () => {
@@ -182,7 +183,7 @@ export default function ExerciseEditScreen() {
             const previousSaved = savedMediaPathRef.current;
             savedMediaPathRef.current = formData.mediaPath;
             if (previousSaved && previousSaved !== formData.mediaPath) {
-                await deleteIfExists(previousSaved).catch(console.error);
+                await deleteFileIfExists(previousSaved).catch(console.error);
             }
 
             router.back();
@@ -254,17 +255,8 @@ const s = StyleSheet.create({
     },
 });
 
-const MEDIA_DIRECTORY = `${FileSystem.documentDirectory}exercise-media/`;
-
 function createExerciseId(): string {
     return `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-}
-
-async function deleteIfExists(fileUri: string) {
-    const info = await FileSystem.getInfoAsync(fileUri);
-    if (info.exists) {
-        await FileSystem.deleteAsync(fileUri, { idempotent: true });
-    }
 }
 
 function resolveMediaType(assetType: string | null | undefined, mimeType: string | null | undefined): MediaType | null {
