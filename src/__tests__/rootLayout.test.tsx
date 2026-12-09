@@ -1,5 +1,6 @@
 import React from 'react';
 import { Text } from 'react-native';
+import { router as expoRouter } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, testRouter } from 'expo-router/testing-library';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
@@ -167,6 +168,18 @@ describe('Mise en page racine', () => {
 
             const names = screen.getAllByRole('tab').map((node) => node.props.accessibilityLabel);
             expect(names).toEqual(['Exercices', 'Programmes', 'Séances', 'Profil']);
+            expect(tab('Programmes', true)).toBeOnTheScreen();
+        });
+
+        it('le retour Android depuis un autre onglet ramène à Programmes', async () => {
+            given();
+            const router = await renderApp();
+
+            await fireEvent.press(tab('Séances'));
+            await fireEvent.press(tab('Profil'));
+            await act(() => expoRouter.back());
+
+            expect(router.getPathname()).toBe('/programs');
             expect(tab('Programmes', true)).toBeOnTheScreen();
         });
 

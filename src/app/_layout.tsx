@@ -30,6 +30,8 @@ function AppTabs() {
     return (
         <Tabs
             tabBar={(props) => <TabBar {...props} />}
+            // Retour Android depuis un onglet : vers Programmes (l'anchor), pas le premier onglet
+            backBehavior="initialRoute"
             screenOptions={{
                 headerShown: false,
                 sceneStyle: { backgroundColor: colors.bg },
