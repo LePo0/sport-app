@@ -85,13 +85,13 @@ describe('Liste des programmes', () => {
         givenPrograms([haut, jambes]);
         const router = renderPrograms();
 
-        // Ciblé par son libellé exact : le bouton ▶ est imbriqué dans la ligne « Modifier Jambes »
-        fireEvent.press(await screen.findByLabelText('Lancer Jambes'));
+        // Boutons frères : chacun est trouvable seul par son rôle (pas d'imbrication)
+        fireEvent.press(await screen.findByRole('button', { name: 'Lancer Jambes' }));
         expect(router.getPathname()).toBe('/programs/play/p2');
 
         router.unmount();
         const second = renderPrograms();
-        fireEvent.press(await screen.findByLabelText('Modifier Jambes'));
+        fireEvent.press(await screen.findByRole('button', { name: 'Modifier Jambes' }));
         expect(second.getPathname()).toBe('/programs/p2');
     });
 
