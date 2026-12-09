@@ -1,0 +1,190 @@
+import React from 'react';
+import { Text } from 'react-native';
+import { act, fireEvent, renderRouter, screen, testRouter } from 'expo-router/testing-library';
+import SessionsLayout from '../app/sessions/_layout';
+import SessionsScreen from '../app/sessions/index';
+import {
+    getCurrentMonthStats,
+    getSessionDates,
+    getSessionsForDate,
+    getWeekStreak,
+    SessionForDateItem,
+} from '../db/queries/sessionDao';
+
+jest.mock('../db/queries/sessionDao', () => ({
+    getSessionDates: jest.fn(),
+    getCurrentMonthStats: jest.fn(),
+    getWeekStreak: jest.fn(),
+    getSessionsForDate: jest.fn(),
+}));
+
+const mockGetDates = jest.mocked(getSessionDates);
+const mockGetMonthStats = jest.mocked(getCurrentMonthStats);
+const mockGetStreak = jest.mocked(getWeekStreak);
+const mockGetSessionsForDate = jest.mocked(getSessionsForDate);
+
+const hautDuCorps: SessionForDateItem = {
+    id: 's1',
+    programId: 'p1',
+    programName: 'Haut du corps',
+    totalDurationSeconds: 1837,
+    rounds: 3,
+    exerciseCount: 4,
+};
+const jambes: SessionForDateItem = {
+    id: 's2',
+    programId: 'p2',
+    programName: 'Jambes',
+    totalDurationSeconds: 600,
+    rounds: 1,
+    exerciseCount: 1,
+};
+
+// Séances les 3 et 10 janvier 2024 (dates triées, comme getSessionDates)
+function givenSessions({
+    dates = ['2024-01-03', '2024-01-10'],
+    byDate = { '2024-01-03': [jambes], '2024-01-10': [hautDuCorps] } as Record<string, SessionForDateItem[]>,
+    month = { count: 2, totalSeconds: 2437 },
+    streak = 2,
+} = {}) {
+    mockGetDates.mockResolvedValue(dates);
+    mockGetMonthStats.mockResolvedValue(month);
+    mockGetStreak.mockResolvedValue(streak);
+    mockGetSessionsForDate.mockImplementation(async (date) => byDate[date] ?? []);
+}
+
+function renderSessions() {
+    return renderRouter(
+        {
+            'sessions/_layout': SessionsLayout,
+            'sessions/index': SessionsScreen,
+            'sessions/[id]': () => <Text>Détail de séance</Text>,
+        },
+        { initialUrl: '/sessions' }
+    );
+}
+
+const pressDay = (label: string) => fireEvent.press(screen.getByRole('button', { name: label }));
+const flush = () => act(async () => {});
+
+// Attend la fin du chargement (stats, calendrier, séances du jour sélectionné)
+async function openSessions() {
+    const router = renderSessions();
+    await screen.findByText('ce mois-ci');
+    await flush();
+    return router;
+}
+
+beforeEach(() => {
+    jest.clearAllMocks();
+});
+
+describe('Séances', () => {
+    describe('statistiques', () => {
+        it('affiche le nombre de séances, la série et la durée du mois', async () => {
+            givenSessions();
+            await openSessions();
+
+            expect(screen.getByLabelText('2 ce mois-ci')).toBeOnTheScreen();
+            expect(screen.getByLabelText("2 semaines d'affilée")).toBeOnTheScreen();
+            expect(screen.getByLabelText('40 min au total ce mois')).toBeOnTheScreen();
+        });
+
+        it('accorde « semaine » au singulier', async () => {
+            givenSessions({ streak: 1, month: { count: 5, totalSeconds: 0 } });
+            await openSessions();
+
+            expect(screen.getByLabelText("1 semaine d'affilée")).toBeOnTheScreen();
+        });
+    });
+
+    describe('calendrier', () => {
+        it('sélectionne par défaut le dernier jour avec une séance', async () => {
+            givenSessions();
+            await openSessions();
+
+            expect(screen.getByText('mercredi 10 janvier')).toBeOnTheScreen();
+            expect(mockGetSessionsForDate).toHaveBeenCalledWith('2024-01-10');
+            // Mois affiché : celui du jour sélectionné. L'en-tête est un élément « adjustable »
+            // dont la bibliothèque masque le contenu aux technologies d'assistance.
+            expect(screen.getByText('Janvier 2024', { includeHiddenElements: true })).toBeOnTheScreen();
+            expect(screen.getByRole('button', { name: '10, séance', selected: true })).toBeOnTheScreen();
+            expect(screen.getByRole('button', { name: '3, séance', selected: false })).toBeOnTheScreen();
+        });
+
+        it('liste les séances du jour choisi', async () => {
+            givenSessions();
+            await openSessions();
+
+            pressDay('3, séance');
+            await flush();
+
+            expect(mockGetSessionsForDate).toHaveBeenLastCalledWith('2024-01-03');
+            expect(screen.getByText('mercredi 3 janvier')).toBeOnTheScreen();
+            expect(screen.getByText('Jambes')).toBeOnTheScreen();
+            expect(screen.queryByText('Haut du corps')).toBeNull();
+        });
+
+        it('indique un jour sans séance', async () => {
+            givenSessions();
+            await openSessions();
+
+            pressDay('15');
+            await flush();
+
+            expect(screen.getByText('lundi 15 janvier')).toBeOnTheScreen();
+            expect(screen.getByText('Aucune séance ce jour-là.')).toBeOnTheScreen();
+        });
+
+        it("ne sélectionne aucun jour quand il n'y a encore aucune séance", async () => {
+            givenSessions({ dates: [], byDate: {}, month: { count: 0, totalSeconds: 0 }, streak: 0 });
+            await openSessions();
+
+            expect(mockGetSessionsForDate).not.toHaveBeenCalled();
+            expect(screen.queryByText('Aucune séance ce jour-là.')).toBeNull();
+        });
+    });
+
+    describe('séance du jour', () => {
+        it('résume les tours, les exercices joués et la durée', async () => {
+            givenSessions();
+            await openSessions();
+
+            // 4 exercices × 3 tours
+            expect(screen.getByText('3 tours · 12 exercices')).toBeOnTheScreen();
+            expect(screen.getByText('30:37')).toBeOnTheScreen();
+        });
+
+        it('ouvre le détail de la séance', async () => {
+            givenSessions();
+            const router = await openSessions();
+
+            fireEvent.press(screen.getByRole('button', { name: 'Haut du corps, 30:37' }));
+
+            expect(router.getPathname()).toBe('/sessions/s1');
+            expect(screen.getByText('Détail de séance')).toBeOnTheScreen();
+        });
+
+        it('garde le jour choisi et recharge les données au retour sur l’écran', async () => {
+            givenSessions();
+            const router = await openSessions();
+
+            pressDay('3, séance');
+            await flush();
+            fireEvent.press(screen.getByRole('button', { name: 'Jambes, 10:00' }));
+            expect(router.getPathname()).toBe('/sessions/s2');
+
+            // Une séance a pu être enregistrée entre-temps : les stats sont relues
+            jest.clearAllMocks();
+            mockGetMonthStats.mockResolvedValue({ count: 3, totalSeconds: 3037 });
+            testRouter.back('/sessions');
+            await flush();
+
+            expect(mockGetDates).toHaveBeenCalledTimes(1);
+            expect(mockGetSessionsForDate).toHaveBeenCalledWith('2024-01-03');
+            expect(mockGetSessionsForDate).not.toHaveBeenCalledWith('2024-01-10');
+            expect(screen.getByText('mercredi 3 janvier')).toBeOnTheScreen();
+            expect(screen.getByText('50 min')).toBeOnTheScreen();
+        });
+    });
+});
