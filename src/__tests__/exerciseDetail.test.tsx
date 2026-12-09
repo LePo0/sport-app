@@ -26,7 +26,6 @@ jest.mock('expo-file-system/legacy', () => ({
     getInfoAsync: jest.fn(),
     deleteAsync: jest.fn(),
     copyAsync: jest.fn(),
-    moveAsync: jest.fn(),
 }));
 
 const mockFind = jest.mocked(findExerciseById);
@@ -83,7 +82,7 @@ beforeEach(() => {
     mockInsert.mockResolvedValue('new-id');
     mockUpdate.mockResolvedValue();
     mockUsage.mockResolvedValue([]);
-    fs.getInfoAsync.mockResolvedValue({ exists: false } as Awaited<ReturnType<typeof FileSystem.getInfoAsync>>);
+    fs.getInfoAsync.mockResolvedValue({ exists: true } as Awaited<ReturnType<typeof FileSystem.getInfoAsync>>);
 });
 
 afterEach(() => {
@@ -230,12 +229,23 @@ describe("Édition d'exercice", () => {
     });
 
     describe('média', () => {
+        const pick = async (label = 'Choisir un média') => {
+            press(label);
+            await flush();
+        };
+        const save = async (label: string) => {
+            press(label);
+            await flush();
+        };
+        /** Chemin de la dernière copie faite dans le dossier des médias. */
+        const lastCopyPath = () => fs.copyAsync.mock.calls[fs.copyAsync.mock.calls.length - 1][0].to;
+        const deletedPaths = () => fs.deleteAsync.mock.calls.map(([uri]) => uri);
+
         it('demande la permission et ne fait rien si elle est refusée', async () => {
             mockPermission.mockResolvedValue({ granted: false } as Awaited<ReturnType<typeof ImagePicker.requestMediaLibraryPermissionsAsync>>);
             await openEditor('new');
 
-            press('Choisir un média');
-            await flush();
+            await pick();
 
             expect(alertSpy).toHaveBeenCalledWith(
                 'Permission requise',
@@ -249,104 +259,165 @@ describe("Édition d'exercice", () => {
             mockLaunch.mockResolvedValue({ canceled: true, assets: null } as PickerResult);
             await openEditor('new');
 
-            press('Choisir un média');
-            await flush();
+            await pick();
 
             expect(fs.copyAsync).not.toHaveBeenCalled();
             expect(screen.getByRole('button', { name: 'Choisir un média' })).toBeOnTheScreen();
-        });
-
-        it("copie la vidéo choisie dans l'app et l'enregistre avec le même identifiant", async () => {
-            givenPickedAsset({ uri: 'file:///cache/clip.MOV', fileName: 'clip.MOV', type: 'video', mimeType: 'video/quicktime' });
-            await openEditor('new');
-
-            press('Choisir un média');
-            await flush();
-
-            // Copie vers un fichier temporaire, puis déplacement vers le nom définitif
-            const [{ to: tempPath }] = fs.copyAsync.mock.calls[0];
-            expect(fs.copyAsync).toHaveBeenCalledWith({ from: 'file:///cache/clip.MOV', to: expect.stringMatching(/_pending\.mov$/) });
-            const finalPath = tempPath.replace('_pending', '');
-            expect(finalPath).toMatch(new RegExp(`^${MEDIA_DIR}exercise_.+\\.mov$`));
-            expect(fs.moveAsync).toHaveBeenCalledWith({ from: tempPath, to: finalPath });
-            expect(screen.getByRole('button', { name: 'Remplacer' })).toBeOnTheScreen();
-            expect(screen.getByRole('button', { name: 'Retirer' })).toBeOnTheScreen();
-
-            typeName('Burpees');
-            press('Créer');
-            await flush();
-
-            const [data, id] = mockInsert.mock.calls[0];
-            expect(data).toEqual({ name: 'Burpees', metricType: MetricType.REPS, mediaPath: finalPath, mediaType: MediaType.VIDEO });
-            // Le fichier porte l'identifiant que recevra l'exercice
-            expect(finalPath).toBe(`${MEDIA_DIR}exercise_${id}.mov`);
-        });
-
-        it("déduit l'extension du type MIME quand l'URI n'en a pas", async () => {
-            givenPickedAsset({ uri: 'content://media/external/images/42', type: 'image', mimeType: 'image/png' });
-            await openEditor('new');
-
-            press('Choisir un média');
-            await flush();
-
-            expect(fs.moveAsync).toHaveBeenCalledWith({ from: expect.any(String), to: expect.stringMatching(/\.png$/) });
         });
 
         it('refuse un type de média non pris en charge', async () => {
             givenPickedAsset({ uri: 'file:///cache/doc.pdf', type: undefined, mimeType: 'application/pdf' });
             await openEditor('new');
 
-            press('Choisir un média');
-            await flush();
+            await pick();
 
             expect(alertSpy).toHaveBeenCalledWith('Erreur', 'Type de média non pris en charge.');
             expect(fs.copyAsync).not.toHaveBeenCalled();
         });
 
-        it("remplace le média d'un exercice existant et supprime l'ancien fichier", async () => {
-            mockFind.mockResolvedValue(pompes);
-            fs.getInfoAsync.mockImplementation(async (uri) => ({ exists: uri === pompes.mediaPath }) as Awaited<ReturnType<typeof FileSystem.getInfoAsync>>);
-            givenPickedAsset({ uri: 'file:///cache/new.png', fileName: 'new.png', type: 'image', mimeType: 'image/png' });
-            await openEditor('e1');
+        it("copie la vidéo choisie dans l'app et l'enregistre avec le même identifiant", async () => {
+            givenPickedAsset({ uri: 'file:///cache/clip.MOV', fileName: 'clip.MOV', type: 'video', mimeType: 'video/quicktime' });
+            await openEditor('new');
 
-            press('Remplacer');
-            await flush();
+            await pick();
 
-            expect(fs.deleteAsync).toHaveBeenCalledWith(pompes.mediaPath, { idempotent: true });
-            expect(fs.moveAsync).toHaveBeenCalledWith({
-                from: `${MEDIA_DIR}exercise_e1_pending.png`,
-                to: `${MEDIA_DIR}exercise_e1.png`,
+            const copied = lastCopyPath();
+            expect(fs.copyAsync).toHaveBeenCalledWith({ from: 'file:///cache/clip.MOV', to: copied });
+            expect(copied).toMatch(new RegExp(`^${MEDIA_DIR}exercise_.+_\\d+\\.mov$`));
+            expect(screen.getByRole('button', { name: 'Remplacer' })).toBeOnTheScreen();
+            expect(screen.getByRole('button', { name: 'Retirer' })).toBeOnTheScreen();
+
+            typeName('Burpees');
+            await save('Créer');
+
+            const [data, id] = mockInsert.mock.calls[0];
+            expect(data).toEqual({ name: 'Burpees', metricType: MetricType.REPS, mediaPath: copied, mediaType: MediaType.VIDEO });
+            // Le fichier porte l'identifiant que recevra l'exercice
+            expect(copied.startsWith(`${MEDIA_DIR}exercise_${id}_`)).toBe(true);
+            // Enregistré : la copie n'est pas nettoyée en quittant l'écran
+            expect(deletedPaths()).not.toContain(copied);
+        });
+
+        it("déduit l'extension du type MIME quand l'URI n'en a pas", async () => {
+            givenPickedAsset({ uri: 'content://media/external/images/42', type: 'image', mimeType: 'image/png' });
+            await openEditor('new');
+
+            await pick();
+
+            expect(lastCopyPath()).toMatch(/\.png$/);
+        });
+
+        describe("sur un exercice qui a déjà un média", () => {
+            beforeEach(() => {
+                mockFind.mockResolvedValue(pompes);
+            });
+
+            it("garde l'ancien fichier jusqu'à l'enregistrement, puis le supprime", async () => {
+                givenPickedAsset({ uri: 'file:///cache/new.png', fileName: 'new.png', type: 'image', mimeType: 'image/png' });
+                await openEditor('e1');
+
+                await pick('Remplacer');
+                const copied = lastCopyPath();
+                expect(copied).toMatch(new RegExp(`^${MEDIA_DIR}exercise_e1_\\d+\\.png$`));
+                expect(deletedPaths()).toEqual([]);
+
+                await save('Enregistrer');
+
+                expect(mockUpdate).toHaveBeenCalledWith('e1', expect.objectContaining({ mediaPath: copied, mediaType: MediaType.IMAGE }));
+                expect(deletedPaths()).toEqual([pompes.mediaPath]);
+            });
+
+            it("conserve le média enregistré si on remplace puis quitte sans enregistrer", async () => {
+                givenPickedAsset({ uri: 'file:///cache/new.png', fileName: 'new.png', type: 'image', mimeType: 'image/png' });
+                const router = await openEditor('e1');
+
+                await pick('Remplacer');
+                const copied = lastCopyPath();
+                press('Retour');
+                await flush();
+
+                expect(router.getPathname()).toBe('/exercises');
+                expect(mockUpdate).not.toHaveBeenCalled();
+                // Seule la copie en attente est nettoyée ; le fichier enregistré reste intact
+                expect(deletedPaths()).toEqual([copied]);
+            });
+
+            it("conserve le média enregistré si on le retire puis quitte sans enregistrer", async () => {
+                await openEditor('e1');
+
+                press('Retirer');
+                await flush();
+                expect(screen.getByRole('button', { name: 'Choisir un média' })).toBeOnTheScreen();
+                expect(deletedPaths()).toEqual([]);
+
+                press('Retour');
+                await flush();
+                expect(deletedPaths()).toEqual([]);
+            });
+
+            it("supprime le fichier quand le retrait est enregistré", async () => {
+                await openEditor('e1');
+
+                press('Retirer');
+                await flush();
+                await save('Enregistrer');
+
+                expect(mockUpdate).toHaveBeenCalledWith('e1', expect.objectContaining({ mediaPath: null, mediaType: null }));
+                expect(deletedPaths()).toEqual([pompes.mediaPath]);
+            });
+
+            it("ne supprime rien si l'enregistrement échoue", async () => {
+                const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+                mockUpdate.mockRejectedValue(new Error('verrou'));
+                givenPickedAsset({ uri: 'file:///cache/new.png', fileName: 'new.png', type: 'image', mimeType: 'image/png' });
+                await openEditor('e1');
+
+                await pick('Remplacer');
+                await save('Enregistrer');
+
+                expect(alertSpy).toHaveBeenCalledWith('Erreur', "Impossible de sauvegarder l'exercice");
+                expect(deletedPaths()).toEqual([]);
+                errorSpy.mockRestore();
             });
         });
 
-        it('retire le média et supprime son fichier', async () => {
-            mockFind.mockResolvedValue(pompes);
-            fs.getInfoAsync.mockResolvedValue({ exists: true } as Awaited<ReturnType<typeof FileSystem.getInfoAsync>>);
-            await openEditor('e1');
+        it('supprime la copie précédente quand on choisit un autre média avant d’enregistrer', async () => {
+            givenPickedAsset({ uri: 'file:///cache/a.jpg', fileName: 'a.jpg', type: 'image' });
+            await openEditor('new');
+            await pick();
+            const first = lastCopyPath();
 
-            press('Retirer');
-            await flush();
+            givenPickedAsset({ uri: 'file:///cache/b.mp4', fileName: 'b.mp4', type: 'video' });
+            await pick('Remplacer');
 
-            expect(fs.deleteAsync).toHaveBeenCalledWith(pompes.mediaPath, { idempotent: true });
-            expect(screen.getByRole('button', { name: 'Choisir un média' })).toBeOnTheScreen();
-            expect(screen.queryByRole('button', { name: 'Retirer' })).toBeNull();
-
-            press('Enregistrer');
-            await flush();
-            expect(mockUpdate).toHaveBeenCalledWith('e1', expect.objectContaining({ mediaPath: null, mediaType: null }));
+            expect(deletedPaths()).toEqual([first]);
+            expect(lastCopyPath()).not.toBe(first);
         });
 
-        it("prévient si la copie du média échoue", async () => {
+        it("ne laisse pas de fichier orphelin si on abandonne la création", async () => {
+            givenPickedAsset({ uri: 'file:///cache/clip.mp4', type: 'video' });
+            await openEditor('new');
+
+            await pick();
+            const copied = lastCopyPath();
+            press('Retour');
+            await flush();
+
+            expect(mockInsert).not.toHaveBeenCalled();
+            expect(deletedPaths()).toEqual([copied]);
+        });
+
+        it('prévient si la copie du média échoue et nettoie la copie partielle', async () => {
             const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
             givenPickedAsset({ uri: 'file:///cache/clip.mp4', type: 'video' });
             fs.copyAsync.mockRejectedValueOnce(new Error('espace insuffisant'));
             await openEditor('new');
 
-            press('Choisir un média');
-            await flush();
+            await pick();
 
             expect(alertSpy).toHaveBeenCalledWith('Erreur', 'Impossible de copier le média sélectionné.');
             expect(screen.getByRole('button', { name: 'Choisir un média' })).toBeOnTheScreen();
+            expect(deletedPaths()).toEqual([lastCopyPath()]);
             errorSpy.mockRestore();
         });
     });

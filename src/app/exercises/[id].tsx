@@ -39,9 +39,23 @@ export default function ExerciseEditScreen() {
     const [isPickingMedia, setIsPickingMedia] = useState(false);
     const [originalMetricType, setOriginalMetricType] = useState<MetricType | null>(null);
 
+    // Fichiers média : rien n'est supprimé du disque avant l'enregistrement.
+    // - savedMediaPathRef : fichier référencé en base (supprimé seulement après un enregistrement qui le remplace)
+    // - draftMediaPathRef : copie choisie mais pas encore enregistrée (supprimée si on quitte sans enregistrer)
+    const savedMediaPathRef = useRef<string | null>(null);
+    const draftMediaPathRef = useRef<string | null>(null);
+
     useEffect(() => {
         if (isEditMode && id) loadExercise(id);
     }, [id, isEditMode]);
+
+    // Quitter sans enregistrer (retour, geste, onglet) : la copie en attente est orpheline
+    useEffect(() => {
+        return () => {
+            const draft = draftMediaPathRef.current;
+            if (draft) deleteIfExists(draft).catch(console.error);
+        };
+    }, []);
 
     const loadExercise = async (exerciseId: string) => {
         try {
@@ -53,6 +67,7 @@ export default function ExerciseEditScreen() {
                     mediaPath: exercise.mediaPath ?? null,
                     mediaType: exercise.mediaType ?? null,
                 });
+                savedMediaPathRef.current = exercise.mediaPath ?? null;
                 setOriginalMetricType(exercise.metricType);
             } else {
                 Alert.alert('Erreur', 'Exercice introuvable');
@@ -96,24 +111,25 @@ export default function ExerciseEditScreen() {
 
             const exerciseId = isEditMode && id ? id : draftExerciseIdRef.current;
             const extension = resolveFileExtension(asset.uri, asset.fileName, asset.mimeType, nextMediaType);
-            const baseName = `exercise_${exerciseId}`;
-            const finalPath = `${MEDIA_DIRECTORY}${baseName}${extension}`;
-            const tempPath = `${MEDIA_DIRECTORY}${baseName}_pending${extension}`;
+            // Nom unique : le fichier enregistré n'est jamais écrasé avant l'enregistrement
+            const nextPath = `${MEDIA_DIRECTORY}exercise_${exerciseId}_${Date.now()}${extension}`;
 
             await FileSystem.makeDirectoryAsync(MEDIA_DIRECTORY, { intermediates: true });
-            await deleteIfExists(tempPath);
-            await deleteIfExists(finalPath);
-            await FileSystem.copyAsync({ from: asset.uri, to: tempPath });
-
-            if (formData.mediaPath) {
-                await deleteIfExists(formData.mediaPath);
+            try {
+                await FileSystem.copyAsync({ from: asset.uri, to: nextPath });
+            } catch (copyError) {
+                await deleteIfExists(nextPath).catch(() => {}); // copie partielle
+                throw copyError;
             }
 
-            await FileSystem.moveAsync({ from: tempPath, to: finalPath });
+            // Une copie précédente jamais enregistrée n'est référencée nulle part
+            const previousDraft = draftMediaPathRef.current;
+            draftMediaPathRef.current = nextPath;
+            if (previousDraft) await deleteIfExists(previousDraft).catch(console.error);
 
             setFormData((prev) => ({
                 ...prev,
-                mediaPath: finalPath,
+                mediaPath: nextPath,
                 mediaType: nextMediaType,
             }));
         } catch (error) {
@@ -124,22 +140,12 @@ export default function ExerciseEditScreen() {
         }
     };
 
+    // Le fichier enregistré n'est supprimé qu'à l'enregistrement ; seule une copie en attente part tout de suite
     const handleRemoveMedia = async () => {
-        if (!formData.mediaPath) {
-            setFormData((prev) => ({ ...prev, mediaPath: null, mediaType: null }));
-            return;
-        }
-
-        setIsPickingMedia(true);
-        try {
-            await deleteIfExists(formData.mediaPath);
-            setFormData((prev) => ({ ...prev, mediaPath: null, mediaType: null }));
-        } catch (error) {
-            Alert.alert('Erreur', 'Impossible de supprimer le média.');
-            console.error(error);
-        } finally {
-            setIsPickingMedia(false);
-        }
+        const draft = draftMediaPathRef.current;
+        draftMediaPathRef.current = null;
+        setFormData((prev) => ({ ...prev, mediaPath: null, mediaType: null }));
+        if (draft) await deleteIfExists(draft).catch(console.error);
     };
 
     const handleSave = async () => {
@@ -169,6 +175,16 @@ export default function ExerciseEditScreen() {
                 await insertExercise(formData, draftExerciseIdRef.current);
                 Alert.alert('Succès', 'Exercice créé');
             }
+
+            // La base référence désormais formData.mediaPath : la copie n'est plus en attente,
+            // et l'ancien fichier (remplacé ou retiré) peut partir
+            draftMediaPathRef.current = null;
+            const previousSaved = savedMediaPathRef.current;
+            savedMediaPathRef.current = formData.mediaPath;
+            if (previousSaved && previousSaved !== formData.mediaPath) {
+                await deleteIfExists(previousSaved).catch(console.error);
+            }
+
             router.back();
         } catch (error) {
             Alert.alert('Erreur', 'Impossible de sauvegarder l\'exercice');
