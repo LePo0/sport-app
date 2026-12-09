@@ -15,7 +15,7 @@ export default function SessionsLayout() {
                 name="index"
                 options={{
                     title: 'Séances',
-                    headerBackVisible: false,
+                    headerShown: false,
                 }}
             />
             <Stack.Screen

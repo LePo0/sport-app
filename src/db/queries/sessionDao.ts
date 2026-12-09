@@ -120,6 +120,9 @@ export interface SessionForDateItem {
     programId: string;
     programName: string;
     totalDurationSeconds: number;
+    rounds: number;
+    /** Nombre d'exercices de la séquence jouée (snapshot), par tour. */
+    exerciseCount: number;
 }
 
 export async function getSessionsForDate(date: string): Promise<SessionForDateItem[]> {
@@ -129,6 +132,11 @@ export async function getSessionsForDate(date: string): Promise<SessionForDateIt
             programId: sessions.programId,
             programName: sql<string>`coalesce(${sessions.programName}, ${programs.name}, 'Programme')`,
             totalDurationSeconds: sessions.totalDurationSeconds,
+            rounds: sessions.rounds,
+            exerciseCount: sql<number>`(
+                select count(*) from ${sessionSteps}
+                where ${sessionSteps.sessionId} = ${sessions.id} and ${sessionSteps.stepType} = ${StepType.EXERCISE}
+            )`,
         })
         .from(sessions)
         .leftJoin(programs, eq(programs.id, sessions.programId))
@@ -137,6 +145,43 @@ export async function getSessionsForDate(date: string): Promise<SessionForDateIt
         .all();
 
     return rows;
+}
+
+// Stats d'en-tête de l'écran Séances : séances et temps total du mois en cours
+export async function getCurrentMonthStats(): Promise<{ count: number; totalSeconds: number }> {
+    const row = await db
+        .select({
+            count: sql<number>`count(*)`,
+            totalSeconds: sql<number>`coalesce(sum(${sessions.totalDurationSeconds}), 0)`,
+        })
+        .from(sessions)
+        .where(
+            sql`strftime('%Y-%m', ${sessions.date} / 1000, 'unixepoch', 'localtime') = strftime('%Y-%m', 'now', 'localtime')`
+        )
+        .get();
+    return { count: row?.count ?? 0, totalSeconds: row?.totalSeconds ?? 0 };
+}
+
+// Semaines consécutives (lundi → dimanche) avec au moins une séance.
+// La semaine en cours ne casse pas la série tant qu'elle n'est pas finie.
+export async function getWeekStreak(): Promise<number> {
+    const mondayExpr = sql<string>`date(${sessions.date} / 1000, 'unixepoch', 'localtime', 'weekday 0', '-6 days')`;
+    const rows = await db.select({ monday: mondayExpr }).from(sessions).groupBy(mondayExpr).all();
+    const weeks = new Set(rows.map((row) => row.monday));
+
+    const cursor = new Date();
+    cursor.setHours(12, 0, 0, 0);
+    cursor.setDate(cursor.getDate() - ((cursor.getDay() + 6) % 7)); // lundi de la semaine en cours
+    const key = (d: Date) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+    if (!weeks.has(key(cursor))) cursor.setDate(cursor.getDate() - 7);
+    let streak = 0;
+    while (weeks.has(key(cursor))) {
+        streak += 1;
+        cursor.setDate(cursor.getDate() - 7);
+    }
+    return streak;
 }
 
 export async function getSessionDetail(sessionId: string): Promise<{

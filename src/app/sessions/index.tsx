@@ -1,250 +1,252 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, TextStyle, ViewStyle } from 'react-native';
-import { Calendar } from 'react-native-calendars';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Calendar, LocaleConfig, DateData } from 'react-native-calendars';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { colors } from '../../theme/colors';
-import { getSessionDates, getSessionsForDate, SessionForDateItem } from '../../db/queries/sessionDao';
-import { ListCard } from '../../components/ui/ListCard';
+import { glow } from '../../theme/glow';
+import { fonts, type } from '../../theme/typography';
+import { radius, sizes, space } from '../../theme/layout';
+import {
+    getCurrentMonthStats,
+    getSessionDates,
+    getSessionsForDate,
+    getWeekStreak,
+    SessionForDateItem,
+} from '../../db/queries/sessionDao';
+import { formatClock, formatDurationShort } from '../../services/format';
+import { Screen } from '../../components/ui/Screen';
+import { ScreenTitle } from '../../components/ui/ScreenTitle';
+import { SectionLabel } from '../../components/ui/SectionLabel';
+import { Stat } from '../../components/ui/Stat';
+import { Surface } from '../../components/ui/Surface';
+import { Icon } from '../../components/ui/Icon';
 
-type CalendarMark = {
-    customStyles?: {
-        container?: ViewStyle;
-        text?: TextStyle;
-    };
+LocaleConfig.locales.fr = {
+    monthNames: ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'],
+    monthNamesShort: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'],
+    dayNames: ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
+    dayNamesShort: ['D', 'L', 'M', 'M', 'J', 'V', 'S'],
+    today: "Aujourd'hui",
 };
+LocaleConfig.defaultLocale = 'fr';
 
-function formatDuration(totalSeconds: number): string {
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-    if (hours > 0) {
-        return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-    }
-    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+const DAY_SIZE = 34;
+
+const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
+
+// « SAMEDI 29 AOÛT » (la casse est gérée par SectionLabel)
+function formatDayLabel(dateString: string): string {
+    const [y, m, d] = dateString.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-export default function CalendarScreen() {
+interface MonthStats {
+    count: number;
+    totalSeconds: number;
+    streak: number;
+}
+
+export default function SessionsScreen() {
     const router = useRouter();
-    const [isLoadingDates, setIsLoadingDates] = useState(true);
-    const [isLoadingDay, setIsLoadingDay] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
     const [sessionDates, setSessionDates] = useState<string[]>([]);
+    const [stats, setStats] = useState<MonthStats>({ count: 0, totalSeconds: 0, streak: 0 });
     const [selectedDate, setSelectedDate] = useState<string | null>(null);
     const [sessionsForDay, setSessionsForDay] = useState<SessionForDateItem[]>([]);
+    const [isLoadingDay, setIsLoadingDay] = useState(false);
 
-    const loadDates = useCallback(async () => {
-        setIsLoadingDates(true);
-        try {
-            const dates = await getSessionDates();
-            setSessionDates(dates);
-        } finally {
-            setIsLoadingDates(false);
-        }
-    }, []);
+    const selectedDateRef = useRef<string | null>(null);
 
-    useFocusEffect(
-        useCallback(() => {
-            loadDates().catch(console.error);
-        }, [loadDates])
-    );
-
-    const markedDates = useMemo(() => {
-        const marks: Record<string, CalendarMark> = {};
-
-        for (const date of sessionDates) {
-            marks[date] = {
-                customStyles: {
-                    container: {
-                        backgroundColor: colors.accentPrimary,
-                        borderRadius: 999,
-                    },
-                    text: {
-                        color: colors.background,
-                        fontWeight: '700',
-                    },
-                },
-            };
-        }
-
-        if (selectedDate) {
-            const hasSession = sessionDates.includes(selectedDate);
-            marks[selectedDate] = hasSession
-                ? {
-                      customStyles: {
-                          container: {
-                              backgroundColor: colors.accentSecondary,
-                              borderRadius: 999,
-                              borderWidth: 2,
-                              borderColor: colors.accentPrimary,
-                          },
-                          text: {
-                              color: colors.textPrimary,
-                              fontWeight: '800',
-                          },
-                      },
-                  }
-                : {
-                      customStyles: {
-                          container: {
-                              backgroundColor: colors.surfaceElevated,
-                              borderRadius: 999,
-                              borderWidth: 1,
-                              borderColor: colors.borderAccent,
-                          },
-                          text: {
-                              color: colors.textPrimary,
-                              fontWeight: '700',
-                          },
-                      },
-                  };
-        }
-
-        return marks;
-    }, [selectedDate, sessionDates]);
-
-    const handleDayPress = useCallback(async (day: { dateString: string }) => {
-        setSelectedDate(day.dateString);
+    const selectDate = useCallback(async (dateString: string) => {
+        selectedDateRef.current = dateString;
+        setSelectedDate(dateString);
         setIsLoadingDay(true);
         try {
-            const rows = await getSessionsForDate(day.dateString);
-            setSessionsForDay(rows);
+            setSessionsForDay(await getSessionsForDate(dateString));
         } finally {
             setIsLoadingDay(false);
         }
     }, []);
 
+    // Relu à chaque retour sur l'écran : une séance a pu être enregistrée entre-temps
+    useFocusEffect(
+        useCallback(() => {
+            let isActive = true;
+            Promise.all([getSessionDates(), getCurrentMonthStats(), getWeekStreak()])
+                .then(([dates, month, streak]) => {
+                    if (!isActive) return;
+                    setSessionDates(dates);
+                    setStats({ ...month, streak });
+                    // Par défaut, la dernière date avec une séance ; on recharge la liste du jour
+                    const next = selectedDateRef.current ?? dates[dates.length - 1] ?? null;
+                    if (next) selectDate(next).catch(console.error);
+                })
+                .catch(console.error)
+                .finally(() => isActive && setIsLoading(false));
+            return () => {
+                isActive = false;
+            };
+        }, [selectDate])
+    );
+
+    const markedDates = useMemo(() => {
+        const marks: Record<string, { marked?: boolean; selected?: boolean }> = {};
+        for (const date of sessionDates) marks[date] = { marked: true };
+        if (selectedDate) marks[selectedDate] = { ...marks[selectedDate], selected: true };
+        return marks;
+    }, [sessionDates, selectedDate]);
+
     return (
-        <View style={s.container}>
-            <Text style={s.title}>Calendrier des séances</Text>
-            {isLoadingDates ? (
-                <View style={s.loadingContainer}>
-                    <ActivityIndicator size="large" color={colors.accentPrimary} />
-                    <Text style={s.loadingText}>Chargement des dates...</Text>
-                </View>
-            ) : (
-                <Calendar
-                    onDayPress={handleDayPress}
-                    markedDates={markedDates}
-                    markingType="custom"
-                    theme={{
-                        calendarBackground: colors.surface,
-                        textSectionTitleColor: colors.textSecondary,
-                        selectedDayBackgroundColor: colors.surfaceElevated,
-                        selectedDayTextColor: colors.textPrimary,
-                        todayTextColor: colors.accentPrimary,
-                        dayTextColor: colors.textPrimary,
-                        textDisabledColor: colors.disabled,
-                        dotColor: colors.accentPrimary,
-                        selectedDotColor: colors.accentPrimary,
-                        monthTextColor: colors.textPrimary,
-                        indicatorColor: colors.accentPrimary,
-                        arrowColor: colors.accentPrimary,
-                    }}
-                    style={s.calendar}
-                />
-            )}
+        <Screen scroll gap={22}>
+            <ScreenTitle title="Séances" />
 
-            {selectedDate && !isLoadingDay && sessionsForDay.length > 0 ? (
-                <View style={s.listContainer}>
-                    <Text style={s.dayTitle}>Séances du {selectedDate}</Text>
-                    {sessionsForDay.map((session) => (
-                        <ListCard key={session.id}>
-                            <TouchableOpacity
-                                style={s.sessionRow}
-                                onPress={() =>
-                                    router.push({
-                                        pathname: '/sessions/[id]',
-                                        params: { id: session.id },
-                                    })
-                                }
+            <View style={s.stats}>
+                <Stat value={stats.count} label="ce mois-ci" />
+                <Stat value={stats.streak} label={stats.streak > 1 ? "semaines d'affilée" : "semaine d'affilée"} />
+                <Stat value={formatDurationShort(stats.totalSeconds)} label="au total ce mois" />
+            </View>
+
+            <Surface radius={radius.hero} style={s.calendarCard}>
+                {isLoading ? (
+                    <ActivityIndicator color={colors.accent} style={s.loader} />
+                ) : (
+                    <Calendar
+                        initialDate={selectedDate ?? undefined}
+                        firstDay={1}
+                        markedDates={markedDates}
+                        onDayPress={(day: DateData) => selectDate(day.dateString).catch(console.error)}
+                        dayComponent={CalendarDay}
+                        renderArrow={(direction) => (
+                            <Icon name={direction === 'left' ? 'back' : 'chevronRight'} size={20} color={colors.text2} />
+                        )}
+                        renderHeader={(date) =>
+                            date ? (
+                                <Text style={s.month}>
+                                    {LocaleConfig.locales.fr.monthNames[date.getMonth()]} {date.getFullYear()}
+                                </Text>
+                            ) : null
+                        }
+                        theme={calendarTheme}
+                        style={s.calendar}
+                    />
+                )}
+            </Surface>
+
+            {selectedDate ? (
+                <View style={s.day}>
+                    <SectionLabel>{formatDayLabel(selectedDate)}</SectionLabel>
+                    {isLoadingDay ? (
+                        <ActivityIndicator color={colors.accent} />
+                    ) : sessionsForDay.length === 0 ? (
+                        <Text style={s.empty}>Aucune séance ce jour-là.</Text>
+                    ) : (
+                        sessionsForDay.map((session) => (
+                            <Pressable
+                                key={session.id}
+                                onPress={() => router.push({ pathname: '/sessions/[id]', params: { id: session.id } })}
+                                accessibilityRole="button"
+                                accessibilityLabel={`${session.programName}, ${formatClock(session.totalDurationSeconds)}`}
+                                style={({ pressed }) => [s.session, pressed && s.pressed]}
                             >
-                                <View style={s.sessionTextBlock}>
-                                    <Text style={s.sessionProgramLabel}>Programme</Text>
-                                    <Text style={s.sessionProgram}>{session.programName}</Text>
+                                <View style={s.sessionBody}>
+                                    <Text style={s.sessionName} numberOfLines={1}>{session.programName}</Text>
+                                    <Text style={s.meta}>
+                                        {plural(session.rounds, 'tour')} · {plural(session.exerciseCount * session.rounds, 'exercice')}
+                                    </Text>
                                 </View>
-                                <Text style={s.sessionDuration}>{formatDuration(session.totalDurationSeconds)}</Text>
-                            </TouchableOpacity>
-                        </ListCard>
-                    ))}
+                                <Text style={s.sessionTime}>{formatClock(session.totalDurationSeconds)}</Text>
+                                <Icon name="chevronRight" size={18} color={colors.text2} />
+                            </Pressable>
+                        ))
+                    )}
                 </View>
             ) : null}
-
-            {selectedDate && isLoadingDay ? (
-                <View style={s.dayLoadingContainer}>
-                    <ActivityIndicator size="small" color={colors.accentPrimary} />
-                    <Text style={s.dayLoadingText}>Chargement des séances...</Text>
-                </View>
-            ) : null}
-        </View>
+        </Screen>
     );
 }
 
+type DayComponentProps = {
+    date?: DateData;
+    state?: string;
+    marking?: { marked?: boolean; selected?: boolean };
+    onPress?: (date?: DateData) => void;
+};
+
+// Jour rond 34 px : séance = accentSoft + accent gras, sélectionné = accent + glow
+function CalendarDay({ date, state, marking, onPress }: DayComponentProps) {
+    if (!date) return <View style={s.dayCell} />;
+    const isSelected = !!marking?.selected;
+    const hasSession = !!marking?.marked;
+    const isOutside = state === 'disabled' || state === 'inactive';
+
+    return (
+        <Pressable
+            onPress={() => onPress?.(date)}
+            style={s.dayCell}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isSelected }}
+            accessibilityLabel={`${date.day}${hasSession ? ', séance' : ''}`}
+        >
+            <View style={[s.dayCircle, hasSession && s.dayWithSession, isSelected && s.daySelected]}>
+                <Text
+                    style={[
+                        s.dayText,
+                        isOutside && s.dayTextOutside,
+                        hasSession && s.dayTextSession,
+                        isSelected && s.dayTextSelected,
+                    ]}
+                >
+                    {date.day}
+                </Text>
+            </View>
+        </Pressable>
+    );
+}
+
+// Le thème accepte des surcharges de feuilles de style internes (clés « stylesheet.* »)
+const calendarTheme = {
+    calendarBackground: 'transparent',
+    textSectionTitleColor: colors.text2,
+    textDayHeaderFontFamily: fonts.bodySemi,
+    textDayHeaderFontSize: 11,
+    arrowColor: colors.text2,
+    weekVerticalMargin: 1,
+    'stylesheet.calendar.header': {
+        header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: space.sm },
+        arrow: { width: sizes.touch, height: sizes.touch, alignItems: 'center', justifyContent: 'center' },
+        week: { flexDirection: 'row', justifyContent: 'space-around', height: 24, alignItems: 'center' },
+    },
+} as Record<string, unknown>;
+
 const s = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: colors.background,
-        padding: 16,
-    },
-    title: {
-        color: colors.accentPrimary,
-        fontSize: 18,
-        fontWeight: '700',
-        marginBottom: 12,
-    },
-    calendar: {
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    loadingContainer: {
-        marginTop: 32,
-        alignItems: 'center',
-    },
-    loadingText: {
-        marginTop: 8,
-        color: colors.textSecondary,
-        fontSize: 13,
-    },
-    listContainer: {
-        marginTop: 16,
-    },
-    dayTitle: {
-        color: colors.textPrimary,
-        fontSize: 16,
-        fontWeight: '700',
-        marginBottom: 10,
-    },
-    sessionRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: 8,
-    },
-    sessionTextBlock: {
-        flex: 1,
-    },
-    sessionProgramLabel: {
-        color: colors.textSecondary,
-        fontSize: 11,
-        marginBottom: 2,
-    },
-    sessionProgram: {
-        color: colors.textPrimary,
-        fontSize: 15,
-        fontWeight: '700',
-    },
-    sessionDuration: {
-        color: colors.accentPrimary,
-        fontSize: 13,
-        fontWeight: '700',
-    },
-    dayLoadingContainer: {
-        marginTop: 14,
+    stats: { flexDirection: 'row', gap: space.sm },
+    calendarCard: { paddingTop: 14, paddingHorizontal: space.md, paddingBottom: space.lg },
+    calendar: { backgroundColor: 'transparent' },
+    loader: { marginVertical: space.xxxl * 2 },
+    month: { fontFamily: fonts.displaySemi, fontSize: 22, lineHeight: 26, color: colors.text },
+    dayCell: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    dayCircle: { width: DAY_SIZE, height: DAY_SIZE, borderRadius: DAY_SIZE / 2, alignItems: 'center', justifyContent: 'center' },
+    dayWithSession: { backgroundColor: colors.accentSoft },
+    daySelected: { backgroundColor: colors.accent, boxShadow: glow.selectedDay },
+    dayText: { fontFamily: fonts.body, fontSize: 14, color: colors.text },
+    dayTextOutside: { color: colors.textDecor },
+    dayTextSession: { fontFamily: fonts.bodySemi, color: colors.accent },
+    dayTextSelected: { fontFamily: fonts.bodySemi, color: colors.onAccent },
+    day: { gap: 10 },
+    empty: { ...type.meta, color: colors.text2 },
+    session: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
+        gap: space.md,
+        paddingVertical: space.lg,
+        paddingLeft: 18,
+        paddingRight: 14,
+        borderRadius: radius.card,
+        backgroundColor: colors.surface,
     },
-    dayLoadingText: {
-        color: colors.textSecondary,
-        fontSize: 12,
-    },
+    pressed: { opacity: 0.8 },
+    sessionBody: { flex: 1, gap: space.xs },
+    sessionName: { ...type.cardTitle, color: colors.text },
+    meta: { ...type.meta, color: colors.text2 },
+    sessionTime: { ...type.stat, color: colors.text },
 });
