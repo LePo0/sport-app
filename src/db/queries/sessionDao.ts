@@ -3,6 +3,7 @@ import { db, sqliteDatabase } from '../client';
 import { programs, sessionSteps, sessions } from '../schema';
 import { StepType } from '../../types/enums';
 import { SessionStep } from '../../types/session';
+import { computeWeekStreak } from '../../services/weekStreak';
 
 export interface SessionStepInput {
     stepType: StepType;
@@ -167,21 +168,7 @@ export async function getCurrentMonthStats(): Promise<{ count: number; totalSeco
 export async function getWeekStreak(): Promise<number> {
     const mondayExpr = sql<string>`date(${sessions.date} / 1000, 'unixepoch', 'localtime', 'weekday 0', '-6 days')`;
     const rows = await db.select({ monday: mondayExpr }).from(sessions).groupBy(mondayExpr).all();
-    const weeks = new Set(rows.map((row) => row.monday));
-
-    const cursor = new Date();
-    cursor.setHours(12, 0, 0, 0);
-    cursor.setDate(cursor.getDate() - ((cursor.getDay() + 6) % 7)); // lundi de la semaine en cours
-    const key = (d: Date) =>
-        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-    if (!weeks.has(key(cursor))) cursor.setDate(cursor.getDate() - 7);
-    let streak = 0;
-    while (weeks.has(key(cursor))) {
-        streak += 1;
-        cursor.setDate(cursor.getDate() - 7);
-    }
-    return streak;
+    return computeWeekStreak(rows.map((row) => row.monday));
 }
 
 export async function getSessionDetail(sessionId: string): Promise<{
