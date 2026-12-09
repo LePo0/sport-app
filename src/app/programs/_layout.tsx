@@ -28,7 +28,9 @@ export default function ProgramsLayout() {
             <Stack.Screen
                 name="play/[id]"
                 options={{
-                    title: 'Exécution',
+                    title: 'Séance',
+                    headerShown: false,
+                    gestureEnabled: false,
                 }}
             />
         </Stack>

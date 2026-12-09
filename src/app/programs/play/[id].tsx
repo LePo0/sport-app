@@ -1,22 +1,25 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-    View,
-    Text,
-    TouchableOpacity,
-    StyleSheet,
-    ActivityIndicator,
-    Alert,
-    Image,
-} from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAudioPlayer } from 'expo-audio';
 import { colors } from '../../../theme/colors';
+import { type } from '../../../theme/typography';
+import { space } from '../../../theme/layout';
 import { getProgramById } from '../../../db/queries/programDao';
 import { getStepsForProgram } from '../../../db/queries/programStepDao';
 import { createSession } from '../../../db/queries/sessionDao';
-import { MediaType, MetricType } from '../../../types/enums';
+import { MetricType } from '../../../types/enums';
 import { StepWithExercise } from '../../../types/program';
 import { buildRoundActions, buildPlayerSequence, PlayerAction } from '../../../services/programSequence';
+import { Screen } from '../../../components/ui/Screen';
+import { SecondaryButton } from '../../../components/ui/SecondaryButton';
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { PlayerHeader } from '../../../components/player/PlayerHeader';
+import { ExerciseStepView, NextInfo } from '../../../components/player/ExerciseStepView';
+import { RestStepView } from '../../../components/player/RestStepView';
+import { FinishView, FinishStats } from '../../../components/player/FinishView';
+
+type ExerciseSet = Extract<PlayerAction, { kind: 'exercise-set' }>;
 
 const PLACEMENT_SECONDS = 10;
 
@@ -38,6 +41,7 @@ export default function ProgramPlayerScreen() {
     const [placementTargetIndex, setPlacementTargetIndex] = useState<number | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isSavingSession, setIsSavingSession] = useState(false);
+    const [isQuitDialogVisible, setIsQuitDialogVisible] = useState(false);
     const whistlePlayer = useAudioPlayer(require('../../../../assets/sounds/whistle.mp3'));
     // WAV et non MP3 : le MP3 ajoute un delai d'encodage qui cree un trou au rebouclage
     const clockTicPlayer = useAudioPlayer(require('../../../../assets/sounds/clock-ticking.wav'));
@@ -190,16 +194,6 @@ export default function ProgramPlayerScreen() {
         });
     }
 
-    function formatDuration(totalSeconds: number): string {
-        const hours = Math.floor(totalSeconds / 3600);
-        const minutes = Math.floor((totalSeconds % 3600) / 60);
-        const seconds = totalSeconds % 60;
-        if (hours > 0) {
-            return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-        }
-        return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-    }
-
     function handleNext() {
         clearTimer();
         const nextIndex = currentIndex + 1;
@@ -226,22 +220,23 @@ export default function ProgramPlayerScreen() {
         }
     }
 
+    function goBack() {
+        if (router.canGoBack()) {
+            router.back();
+        } else {
+            router.replace('/programs');
+        }
+    }
+
     function handleQuit() {
-        Alert.alert('Quitter', 'Quitter sans sauvegarder ?', [
-            { text: 'Annuler', style: 'cancel' },
-            {
-                text: 'Quitter',
-                style: 'destructive',
-                onPress: () => {
-                    clearTimer();
-                    if (router.canGoBack()) {
-                        router.back();
-                    } else {
-                        router.replace('/programs');
-                    }
-                },
-            },
-        ]);
+        setIsQuitDialogVisible(true);
+    }
+
+    function confirmQuit() {
+        setIsQuitDialogVisible(false);
+        clearTimer();
+        stopClockTicLoop();
+        goBack();
     }
 
     async function handleFinish() {
@@ -267,11 +262,7 @@ export default function ProgramPlayerScreen() {
                 }))
             );
             clearTimer();
-            if (router.canGoBack()) {
-                router.back();
-            } else {
-                router.replace('/programs');
-            }
+            goBack();
         } catch (error) {
             Alert.alert('Erreur', 'Impossible de sauvegarder la session');
             console.error(error);
@@ -286,191 +277,149 @@ export default function ProgramPlayerScreen() {
         setPlayedRounds((prev) => prev + 1);
     }
 
+    // Stats de fin calculées depuis la séquence jouée (pas de nouvelle table)
+    const finishStats = useMemo<FinishStats>(() => {
+        const sets = sequence.filter((a): a is ExerciseSet => a.kind === 'exercise-set');
+        return {
+            rounds: playedRounds,
+            exercisesPlayed: sets.filter((a) => a.setIndex === 0).length,
+            totalReps: sets.reduce(
+                (sum, a) => sum + (a.step.exerciseMetricType === MetricType.REPS ? a.step.reps ?? 0 : 0),
+                0
+            ),
+        };
+    }, [sequence, playedRounds]);
+
+    const quitDialog = (
+        <ConfirmDialog
+            visible={isQuitDialogVisible}
+            title="Quitter la séance ?"
+            message="La séance en cours ne sera pas enregistrée."
+            confirmLabel="Quitter"
+            onConfirm={confirmQuit}
+            onCancel={() => setIsQuitDialogVisible(false)}
+        />
+    );
+
     if (isLoading) {
         return (
-            <View style={s.centerContainer}>
-                <ActivityIndicator size="large" color={colors.accentPrimary} />
-                <Text style={s.loadingText}>Chargement du programme...</Text>
-            </View>
+            <Screen style={s.center}>
+                <ActivityIndicator size="large" color={colors.accent} />
+            </Screen>
         );
     }
 
-    if (!programId || !programName) {
+    if (!programId || !programName || sequence.length === 0) {
         return (
-            <View style={s.centerContainer}>
-                <Text style={s.title}>Programme introuvable</Text>
-                <TouchableOpacity style={s.quitButton} onPress={handleQuit}>
-                    <Text style={s.quitButtonText}>Quitter</Text>
-                </TouchableOpacity>
-            </View>
-        );
-    }
-
-    if (sequence.length === 0) {
-        return (
-            <View style={s.centerContainer}>
-                <Text style={s.title}>{programName}</Text>
-                <Text style={s.subtitle}>Ce programme ne contient aucune étape.</Text>
-                <TouchableOpacity style={s.quitButton} onPress={handleQuit}>
-                    <Text style={s.quitButtonText}>Quitter</Text>
-                </TouchableOpacity>
-            </View>
+            <Screen style={s.center}>
+                <Text style={s.emptyTitle}>{programName || 'Programme introuvable'}</Text>
+                {programName ? <Text style={s.emptyText}>Ce programme ne contient aucune étape.</Text> : null}
+                <SecondaryButton label="Retour" onPress={goBack} style={s.emptyButton} />
+            </Screen>
         );
     }
 
     if (isSequenceFinished) {
+        const lastRound = sequence[sequence.length - 1].round;
+        const lastRoundLength = sequence.filter((a) => a.round === lastRound).length;
         return (
-            <View style={s.container}>
-                <View style={s.headerRow}>
-                    <Text style={s.headerLabel}>Tour terminé</Text>
-                    <TouchableOpacity style={s.quitGhostButton} onPress={handleQuit}>
-                        <Text style={s.quitGhostButtonText}>Quitter</Text>
-                    </TouchableOpacity>
-                </View>
-                <View style={s.finishCard}>
-                    <Text style={s.programTitle}>{programName}</Text>
-                    <Text style={s.finishTime}>{formatDuration(elapsedSeconds)}</Text>
-                    <Text style={s.finishHint}>Temps total écoulé depuis le début</Text>
-                </View>
-                <View style={s.finishActions}>
-                    <TouchableOpacity style={[s.secondaryButton, s.flexButton]} onPress={handleAddAnotherRound}>
-                        <Text style={s.secondaryButtonText}>Encore un tour</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={[s.primaryButton, s.flexButton, isSavingSession && s.buttonDisabled]} onPress={handleFinish} disabled={isSavingSession}>
-                        {isSavingSession
-                            ? <ActivityIndicator size="small" color={colors.background} />
-                            : <Text style={s.primaryButtonText}>Terminer</Text>}
-                    </TouchableOpacity>
-                </View>
-            </View>
+            <Screen gap={0}>
+                <PlayerHeader onClose={handleQuit} progress={{ total: lastRoundLength, current: lastRoundLength }} />
+                <FinishView
+                    programName={programName}
+                    elapsedSeconds={elapsedSeconds}
+                    stats={finishStats}
+                    isSaving={isSavingSession}
+                    onSave={handleFinish}
+                    onBonusRound={handleAddAnotherRound}
+                />
+                {quitDialog}
+            </Screen>
         );
     }
 
-    // Action de référence pour l'affichage : le set en cours, ou le prochain set
-    // pendant un placement/repos (pour annoncer l'exercice suivant et sa position)
-    const referenceAction: Extract<PlayerAction, { kind: 'exercise-set' }> | null = isPlacementPhase
-        ? (placementTargetIndex !== null ? (sequence[placementTargetIndex] as Extract<PlayerAction, { kind: 'exercise-set' }>) : null)
-        : currentAction?.kind === 'exercise-set'
-            ? currentAction
-            : currentAction?.kind === 'rest'
-                ? (sequence[currentIndex + 1] as Extract<PlayerAction, { kind: 'exercise-set' }> | undefined) ?? null
-                : null;
-    const placementNextExerciseName = referenceAction?.step.exerciseName ?? null;
+    // Étape affichée dans la progression : la cible du placement, sinon l'étape courante
+    const displayedIndex = isPlacementPhase && placementTargetIndex !== null ? placementTargetIndex : currentIndex;
+    const displayedRound = sequence[displayedIndex]?.round ?? 1;
+    const roundIndexes = sequence.flatMap((a, i) => (a.round === displayedRound ? [i] : []));
+    const isRestLike = isPlacementPhase || currentAction?.kind === 'rest';
+    const header = (
+        <PlayerHeader
+            label={`${programName} · Tour ${displayedRound}/${playedRounds}`}
+            onClose={handleQuit}
+            progress={{
+                total: roundIndexes.length,
+                current: roundIndexes.indexOf(displayedIndex),
+                tone: isRestLike ? 'rest' : 'accent',
+            }}
+        />
+    );
+
+    let body: React.ReactNode = null;
+    if (isPlacementPhase) {
+        const target = placementTargetIndex !== null ? (sequence[placementTargetIndex] as ExerciseSet) : null;
+        body = (
+            <RestStepView
+                label="Placement"
+                remainingSeconds={remainingSeconds ?? PLACEMENT_SECONDS}
+                totalSeconds={PLACEMENT_SECONDS}
+                upcoming={target}
+                skipLabel="Passer"
+                onSkip={handleSkipPlacement}
+            />
+        );
+    } else if (currentAction?.kind === 'rest') {
+        body = (
+            <RestStepView
+                label="Repos"
+                remainingSeconds={remainingSeconds ?? currentAction.durationSeconds}
+                totalSeconds={currentAction.durationSeconds}
+                upcoming={findNextExerciseSet(sequence, currentIndex)}
+                skipLabel="Passer le repos"
+                onSkip={handleNext}
+            />
+        );
+    } else if (currentAction?.kind === 'exercise-set') {
+        body = (
+            <ExerciseStepView
+                action={currentAction}
+                remainingSeconds={remainingSeconds}
+                next={describeNext(sequence, currentIndex)}
+                onNext={handleNext}
+            />
+        );
+    }
 
     return (
-        <View style={s.container}>
-            <View style={s.headerRow}>
-                <View>
-                    <Text style={s.headerLabel}>{programName}</Text>
-                    <Text style={s.progressLabel}>
-                        {referenceAction
-                            ? `Tour ${referenceAction.round} / ${playedRounds} · Exercice ${referenceAction.exerciseIndex} / ${referenceAction.totalExercises} · Série ${referenceAction.setIndex + 1} / ${referenceAction.totalSets}`
-                            : ''}
-                    </Text>
-                </View>
-                <TouchableOpacity style={s.quitGhostButton} onPress={handleQuit}>
-                    <Text style={s.quitGhostButtonText}>Quitter</Text>
-                </TouchableOpacity>
-            </View>
-
-            <View style={s.playerCard}>
-                {isPlacementPhase ? (
-                    <>
-                        <Text style={s.stepTypeLabel}>Placement</Text>
-                        <Text style={s.stepTitle}>Préparez la suite</Text>
-                        <Text style={s.timerValue}>{String(remainingSeconds ?? 0)}</Text>
-                        <Text style={s.timerLabel}>secondes</Text>
-                        {placementNextExerciseName ? (
-                            <Text style={s.nextLabel}>Prochain : {placementNextExerciseName}</Text>
-                        ) : null}
-                    </>
-                ) : currentAction?.kind === 'rest' ? (
-                    <>
-                        <Text style={s.stepTypeLabel}>Repos</Text>
-                        <Text style={s.stepTitle}>Récupération</Text>
-                        <Text style={s.timerValue}>{String(remainingSeconds ?? 0)}</Text>
-                        <Text style={s.timerLabel}>secondes</Text>
-                        {currentAction.nextExerciseName ? (
-                            <Text style={s.nextLabel}>Prochain : {currentAction.nextExerciseName}</Text>
-                        ) : null}
-                    </>
-                ) : currentAction?.kind === 'exercise-set' && currentAction.step.exerciseName ? (
-                    <>
-                        <Text style={s.stepTypeLabel}>Exercice</Text>
-                        <Text style={s.stepTitle}>{currentAction.step.exerciseName}</Text>
-                        <Text style={s.setLabel}>Série {currentAction.setIndex + 1} / {currentAction.totalSets}</Text>
-                        {currentAction.step.mediaPath && currentAction.step.mediaType === MediaType.IMAGE ? (
-                            <Image source={{ uri: currentAction.step.mediaPath }} style={s.image} resizeMode="cover" />
-                        ) : null}
-                        {currentAction.step.mediaPath && currentAction.step.mediaType === MediaType.VIDEO ? (
-                            <View style={s.mediaPlaceholder}>
-                                <Text style={s.mediaPlaceholderText}>Vidéo liée</Text>
-                            </View>
-                        ) : null}
-                        {currentAction.step.exerciseMetricType === MetricType.REPS ? (
-                            <Text style={s.metricText}>{currentAction.step.reps ?? '?'} répétitions</Text>
-                        ) : (
-                            <>
-                                <Text style={s.timerValue}>{String(remainingSeconds ?? 0)}</Text>
-                                <Text style={s.timerLabel}>secondes</Text>
-                            </>
-                        )}
-                    </>
-                ) : (
-                    <>
-                        <Text style={s.stepTypeLabel}>Exercice</Text>
-                        <Text style={s.stepTitle}>Exercice supprimé</Text>
-                        <Text style={s.subtitle}>Étape conservée pour laisser le programme se dérouler normalement.</Text>
-                    </>
-                )}
-            </View>
-
-            <View style={s.bottomActions}>
-                <TouchableOpacity style={s.secondaryButton} onPress={handleQuit}>
-                    <Text style={s.secondaryButtonText}>Quitter</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={s.primaryButton} onPress={isPlacementPhase ? handleSkipPlacement : handleNext}>
-                    <Text style={s.primaryButtonText}>{isPlacementPhase ? 'Passer' : 'Suivant'}</Text>
-                </TouchableOpacity>
-            </View>
-        </View>
+        <Screen gap={0}>
+            {header}
+            {body}
+            {quitDialog}
+        </Screen>
     );
 }
 
+function findNextExerciseSet(sequence: PlayerAction[], fromIndex: number): ExerciseSet | null {
+    for (let i = fromIndex + 1; i < sequence.length; i++) {
+        const action = sequence[i];
+        if (action.kind === 'exercise-set') return action;
+    }
+    return null;
+}
+
+// « Ensuite · Repos 20 s puis X » ou « Ensuite · X » ; null en fin de séquence
+function describeNext(sequence: PlayerAction[], index: number): NextInfo | null {
+    const next = sequence[index + 1];
+    if (!next) return null;
+    if (next.kind === 'rest') {
+        return { restSeconds: next.durationSeconds, exerciseName: next.nextExerciseName };
+    }
+    return { restSeconds: null, exerciseName: next.step.exerciseName };
+}
+
 const s = StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.background, padding: 16 },
-    centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background, padding: 16 },
-    loadingText: { marginTop: 12, fontSize: 14, color: colors.textSecondary },
-    headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
-    headerLabel: { color: colors.accentPrimary, fontSize: 15, fontWeight: '700' },
-    progressLabel: { color: colors.textSecondary, fontSize: 12, marginTop: 4 },
-    programTitle: { color: colors.textPrimary, fontSize: 22, fontWeight: '700', marginBottom: 12, textAlign: 'center' },
-    title: { color: colors.textPrimary, fontSize: 22, fontWeight: '700', marginBottom: 12, textAlign: 'center' },
-    subtitle: { color: colors.textSecondary, fontSize: 14, textAlign: 'center', lineHeight: 20 },
-    playerCard: { flex: 1, backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: colors.borderAccent, padding: 20, alignItems: 'center', justifyContent: 'center' },
-    finishCard: { flex: 1, backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: colors.borderAccent, padding: 20, alignItems: 'center', justifyContent: 'center' },
-    stepTypeLabel: { color: colors.textSecondary, fontSize: 13, fontWeight: '700', marginBottom: 10, textTransform: 'uppercase' },
-    stepTitle: { color: colors.textPrimary, fontSize: 26, fontWeight: '700', textAlign: 'center', marginBottom: 8 },
-    setLabel: { color: colors.textSecondary, fontSize: 14, fontWeight: '600', marginBottom: 18 },
-    metricText: { color: colors.textPrimary, fontSize: 18, fontWeight: '600', textAlign: 'center' },
-    timerValue: { color: colors.accentPrimary, fontSize: 64, fontWeight: '700', marginBottom: 8 },
-    timerLabel: { color: colors.textSecondary, fontSize: 14 },
-    nextLabel: { color: colors.textSecondary, fontSize: 14, fontWeight: '600', marginTop: 14, textAlign: 'center' },
-    image: { width: '100%', height: 220, borderRadius: 12, marginBottom: 18 },
-    mediaPlaceholder: { width: '100%', paddingVertical: 24, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceElevated, marginBottom: 18, alignItems: 'center' },
-    mediaPlaceholderText: { color: colors.textSecondary, fontSize: 14, fontWeight: '600' },
-    bottomActions: { flexDirection: 'row', gap: 12, marginTop: 16 },
-    finishActions: { flexDirection: 'row', gap: 12, marginTop: 16 },
-    flexButton: { flex: 1 },
-    primaryButton: { flex: 1, backgroundColor: colors.accentPrimary, borderRadius: 10, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
-    primaryButtonText: { color: colors.background, fontSize: 15, fontWeight: '700' },
-    secondaryButton: { flex: 1, backgroundColor: colors.surfaceElevated, borderRadius: 10, minHeight: 52, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
-    secondaryButtonText: { color: colors.textPrimary, fontSize: 15, fontWeight: '700' },
-    quitButton: { marginTop: 24, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceElevated },
-    quitButtonText: { color: colors.textPrimary, fontSize: 14, fontWeight: '700' },
-    quitGhostButton: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 8, borderWidth: 1, borderColor: colors.border },
-    quitGhostButtonText: { color: colors.textSecondary, fontSize: 13, fontWeight: '700' },
-    finishTime: { color: colors.accentPrimary, fontSize: 42, fontWeight: '700', marginBottom: 12 },
-    finishHint: { color: colors.textSecondary, fontSize: 14, textAlign: 'center' },
-    buttonDisabled: { opacity: 0.5 },
+    center: { justifyContent: 'center', alignItems: 'center' },
+    emptyTitle: { ...type.screenTitle, color: colors.text, textAlign: 'center' },
+    emptyText: { ...type.body, color: colors.text2, textAlign: 'center', marginTop: space.sm },
+    emptyButton: { alignSelf: 'stretch', marginTop: space.xxl },
 });

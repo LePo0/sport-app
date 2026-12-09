@@ -1,0 +1,113 @@
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { colors } from '../../theme/colors';
+import { fonts, type } from '../../theme/typography';
+import { screenPadding, space } from '../../theme/layout';
+import { MetricType } from '../../types/enums';
+import { PlayerAction } from '../../services/programSequence';
+import { formatClock, formatSeconds } from '../../services/format';
+import { ExerciseMedia } from '../ExerciseMedia';
+import { PrimaryButton } from '../ui/PrimaryButton';
+
+type ExerciseSet = Extract<PlayerAction, { kind: 'exercise-set' }>;
+
+export interface NextInfo {
+    restSeconds: number | null;
+    exerciseName: string | null;
+}
+
+interface ExerciseStepViewProps {
+    action: ExerciseSet;
+    remainingSeconds: number | null;
+    next: NextInfo | null;
+    onNext: () => void;
+}
+
+// Lecteur — exercice : média sur bg, nom, valeur héros, « Ensuite », Suivant
+export function ExerciseStepView({ action, remainingSeconds, next, onNext }: ExerciseStepViewProps) {
+    const { step, setIndex, totalSets } = action;
+    const isTimed = step.exerciseMetricType === MetricType.TIME;
+    const hasMedia = !!step.mediaPath;
+    const setLabel = `série ${setIndex + 1} sur ${totalSets}`;
+
+    return (
+        <View style={styles.root}>
+            {hasMedia ? (
+                <ExerciseMedia
+                    key={step.id}
+                    mediaPath={step.mediaPath}
+                    mediaType={step.mediaType}
+                    fit="contain"
+                    style={styles.media}
+                />
+            ) : null}
+
+            <View style={[styles.center, !hasMedia && styles.centerNoMedia]}>
+                {step.exerciseName ? (
+                    <>
+                        <Text style={styles.name} numberOfLines={2}>{step.exerciseName}</Text>
+                        <Text
+                            style={styles.value}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            accessibilityLiveRegion={isTimed ? 'polite' : 'none'}
+                        >
+                            {isTimed ? formatClock(remainingSeconds ?? 0) : String(step.reps ?? '?')}
+                        </Text>
+                        <Text style={styles.legend}>
+                            {isTimed ? 'restant' : 'répétitions'} · {setLabel}
+                        </Text>
+                    </>
+                ) : (
+                    <>
+                        <Text style={styles.name}>Exercice supprimé</Text>
+                        <Text style={[styles.legend, styles.legendSpaced]}>
+                            Étape conservée pour laisser le programme se dérouler normalement.
+                        </Text>
+                    </>
+                )}
+            </View>
+
+            <View style={styles.bottom}>
+                <NextLine next={next} />
+                <PrimaryButton label="Suivant" variant="player" iconRight="arrowRight" onPress={onNext} />
+            </View>
+        </View>
+    );
+}
+
+function NextLine({ next }: { next: NextInfo | null }) {
+    if (!next) {
+        return <Text style={styles.next}>Ensuite · fin du tour</Text>;
+    }
+    return (
+        <View style={styles.nextRow}>
+            <Text style={styles.next}>Ensuite</Text>
+            {next.restSeconds !== null ? (
+                <>
+                    <View style={styles.restDot} />
+                    <Text style={[styles.next, styles.nextRest]}>Repos {formatSeconds(next.restSeconds)}</Text>
+                    {next.exerciseName ? <Text style={styles.next} numberOfLines={1}>puis {next.exerciseName}</Text> : null}
+                </>
+            ) : (
+                <Text style={styles.next} numberOfLines={1}>· {next.exerciseName ?? 'Exercice supprimé'}</Text>
+            )}
+        </View>
+    );
+}
+
+const styles = StyleSheet.create({
+    root: { flex: 1 },
+    media: { height: 300, marginTop: space.lg, marginHorizontal: -screenPadding, width: 'auto' },
+    center: { flex: 1, alignItems: 'center', paddingTop: space.sm },
+    centerNoMedia: { justifyContent: 'center' },
+    name: { ...type.exerciseTitle, color: colors.text, textAlign: 'center' },
+    value: { ...type.displayXL, letterSpacing: -3, color: colors.text, marginTop: space.sm, textAlign: 'center' },
+    legend: { fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 20, color: colors.text2, textAlign: 'center' },
+    legendSpaced: { marginTop: space.md },
+    bottom: { gap: 14, paddingBottom: space.xxxl },
+    nextRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+    next: { ...type.meta, color: colors.text2, flexShrink: 1 },
+    nextRest: { fontFamily: fonts.bodySemi, color: colors.rest },
+    restDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.rest },
+});

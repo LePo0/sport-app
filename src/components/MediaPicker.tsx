@@ -60,6 +60,8 @@ const styles = StyleSheet.create({
         marginBottom: 20,
     },
     preview: {
+        height: 220,
+        borderRadius: 14,
         marginBottom: 12,
     },
     label: {

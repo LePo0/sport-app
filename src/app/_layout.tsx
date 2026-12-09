@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { View, Text } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { Tabs } from 'expo-router/js-tabs';
+import { getFocusedRouteNameFromRoute } from 'expo-router/react-navigation';
 import { useFonts } from 'expo-font';
 import { BarlowCondensed_600SemiBold, BarlowCondensed_700Bold } from '@expo-google-fonts/barlow-condensed';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
@@ -14,6 +15,8 @@ import { colors } from '../theme/colors';
 
 // Garde le splash natif jusqu'au chargement des polices et de la base
 SplashScreen.preventAutoHideAsync();
+
+const PUSHED_PROGRAM_ROUTES = ['[id]', 'play/[id]'];
 
 function AppTabs() {
     return (
@@ -34,10 +37,14 @@ function AppTabs() {
             />
             <Tabs.Screen
                 name="programs"
-                options={{
+                options={({ route }) => ({
                     title: 'Programmes',
+                    // Écrans poussés (édition, lecteur) : sans tab bar
+                    tabBarStyle: PUSHED_PROGRAM_ROUTES.includes(getFocusedRouteNameFromRoute(route) ?? '')
+                        ? { display: 'none' }
+                        : undefined,
                     tabBarIcon: ({ color, size }) => <Icon name="list" size={size} color={color} strokeWidth={1.8} />,
-                }}
+                })}
             />
             <Tabs.Screen
                 name="sessions"

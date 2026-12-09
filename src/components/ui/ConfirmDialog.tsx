@@ -1,6 +1,8 @@
 import React from 'react';
-import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../../theme/colors';
+import { fonts, type } from '../../theme/typography';
+import { radius, sizes, space } from '../../theme/layout';
 
 interface ConfirmDialogProps {
     visible: boolean;
@@ -8,6 +10,7 @@ interface ConfirmDialogProps {
     message: string;
     confirmLabel?: string;
     cancelLabel?: string;
+    /** `danger` : seul endroit de l'app où le rouge est utilisé. */
     variant?: 'danger' | 'primary';
     onConfirm: () => void;
     onCancel: () => void;
@@ -23,24 +26,29 @@ export function ConfirmDialog({
     onConfirm,
     onCancel,
 }: ConfirmDialogProps) {
-    const confirmColor = variant === 'danger' ? colors.danger : colors.accentPrimary;
+    const confirmBg = variant === 'danger' ? colors.danger : colors.accent;
 
     return (
-        <Modal transparent animationType="fade" visible={visible} onRequestClose={onCancel}>
+        <Modal transparent animationType="fade" visible={visible} onRequestClose={onCancel} statusBarTranslucent>
             <View style={styles.overlay}>
-                <View style={styles.dialog}>
-                    <Text style={[styles.title, { color: confirmColor }]}>{title}</Text>
+                <View style={styles.dialog} accessibilityViewIsModal>
+                    <Text style={styles.title} accessibilityRole="header">{title}</Text>
                     <Text style={styles.message}>{message}</Text>
                     <View style={styles.actions}>
-                        <TouchableOpacity style={styles.cancelBtn} onPress={onCancel}>
-                            <Text style={styles.cancelLabel}>{cancelLabel}</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            style={[styles.confirmBtn, { borderColor: confirmColor }]}
-                            onPress={onConfirm}
+                        <Pressable
+                            style={({ pressed }) => [styles.button, styles.cancel, pressed && styles.pressed]}
+                            onPress={onCancel}
+                            accessibilityRole="button"
                         >
-                            <Text style={[styles.confirmLabel, { color: confirmColor }]}>{confirmLabel}</Text>
-                        </TouchableOpacity>
+                            <Text style={styles.cancelLabel}>{cancelLabel}</Text>
+                        </Pressable>
+                        <Pressable
+                            style={({ pressed }) => [styles.button, { backgroundColor: confirmBg }, pressed && styles.pressed]}
+                            onPress={onConfirm}
+                            accessibilityRole="button"
+                        >
+                            <Text style={styles.confirmLabel}>{confirmLabel}</Text>
+                        </Pressable>
                     </View>
                 </View>
             </View>
@@ -53,54 +61,26 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: colors.overlay,
         justifyContent: 'center',
-        alignItems: 'center',
-        paddingHorizontal: 32,
+        padding: space.xxl,
     },
     dialog: {
-        backgroundColor: colors.surfaceElevated,
-        borderRadius: 12,
-        padding: 24,
-        width: '100%',
-        borderWidth: 1,
-        borderColor: colors.border,
+        backgroundColor: colors.surface,
+        borderRadius: radius.hero,
+        padding: space.xxl,
+        gap: space.md,
     },
-    title: {
-        fontSize: 17,
-        fontWeight: '700',
-        marginBottom: 10,
-    },
-    message: {
-        fontSize: 14,
-        color: colors.textSecondary,
-        marginBottom: 24,
-        lineHeight: 20,
-    },
-    actions: {
-        flexDirection: 'row',
-        gap: 12,
-    },
-    cancelBtn: {
+    title: { ...type.cardTitle, color: colors.text },
+    message: { ...type.body, fontSize: 15, color: colors.text2 },
+    actions: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
+    button: {
         flex: 1,
-        paddingVertical: 11,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: colors.border,
+        height: sizes.buttonSecondary,
+        borderRadius: radius.md,
         alignItems: 'center',
+        justifyContent: 'center',
     },
-    cancelLabel: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: colors.textSecondary,
-    },
-    confirmBtn: {
-        flex: 1,
-        paddingVertical: 11,
-        borderRadius: 8,
-        borderWidth: 1,
-        alignItems: 'center',
-    },
-    confirmLabel: {
-        fontSize: 14,
-        fontWeight: '700',
-    },
+    cancel: { backgroundColor: colors.surface2 },
+    pressed: { opacity: 0.8 },
+    cancelLabel: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.text },
+    confirmLabel: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.onAccent },
 });
