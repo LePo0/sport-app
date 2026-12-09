@@ -18,6 +18,7 @@ const palette = {
     accent: '#26E6FF', // action, élément actif, effort
     onAccent: '#061015', // texte / icône posé sur accent
     accentSoft: 'rgba(38,230,255,0.12)',
+    accentMuted: 'rgba(38,230,255,0.35)', // zone normale de la jauge IMC
 
     rest: '#FFB547', // repos et pauses uniquement
     restSoft: 'rgba(255,181,71,0.12)',

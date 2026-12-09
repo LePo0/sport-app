@@ -1,240 +1,298 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-    View,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    ScrollView,
-    StyleSheet,
-    ActivityIndicator,
-    Alert,
-} from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors } from '../theme/colors';
+import { fonts, type } from '../theme/typography';
+import { radius, space } from '../theme/layout';
 import { calculateBmi, getBmiCategory } from '../services/bmi';
 import { getProfile, upsertProfile } from '../db/queries/profileDao';
-import {
-    addWeightEntry,
-    deleteWeightEntry,
-    getAllWeightEntries,
-    getLatestWeightEntry,
-} from '../db/queries/weightEntryDao';
+import { addWeightEntry, deleteWeightEntry, getAllWeightEntries } from '../db/queries/weightEntryDao';
 import { Profile, WeightEntry } from '../types/profile';
-import { ListCard } from '../components/ui/ListCard';
-import { ActionIconButton } from '../components/ui/ActionIconButton';
+import { Screen } from '../components/ui/Screen';
+import { ScreenTitle } from '../components/ui/ScreenTitle';
+import { SectionLabel } from '../components/ui/SectionLabel';
+import { Surface } from '../components/ui/Surface';
+import { Icon } from '../components/ui/Icon';
+import { PrimaryButton } from '../components/ui/PrimaryButton';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { BmiGauge } from '../components/BmiGauge';
+import { WeightChart } from '../components/WeightChart';
+
+// Accepte « 64,5 » comme « 64.5 »
+const parseDecimal = (value: string) => parseFloat(value.replace(',', '.'));
+const formatDecimal = (value: number) => value.toFixed(1).replace('.', ',');
+const formatHeight = (cm: number) => `${Number.isInteger(cm) ? cm : formatDecimal(cm)} cm`;
+const formatDay = (timestamp: number) => new Date(timestamp).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 
 export default function ProfileScreen() {
-    const [heightCm, setHeightCm] = useState('');
-    const [weightKg, setWeightKg] = useState('');
     const [profile, setProfile] = useState<Profile | null>(null);
-    const [latestWeightEntry, setLatestWeightEntry] = useState<WeightEntry | null>(null);
     const [weightEntries, setWeightEntries] = useState<WeightEntry[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [isSavingHeight, setIsSavingHeight] = useState(false);
+    const [isEditingHeight, setIsEditingHeight] = useState(false);
+    const [heightDraft, setHeightDraft] = useState('');
+    const [weightDraft, setWeightDraft] = useState('');
     const [isAddingWeight, setIsAddingWeight] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState<WeightEntry | null>(null);
 
     const loadData = useCallback(async () => {
-        setIsLoading(true);
-        try {
-            const [profileData, latestWeight, entries] = await Promise.all([
-                getProfile(),
-                getLatestWeightEntry(),
-                getAllWeightEntries(),
-            ]);
-            setProfile(profileData);
-            setLatestWeightEntry(latestWeight);
-            setWeightEntries(entries);
-            setHeightCm(profileData?.heightCm ? String(profileData.heightCm) : '');
-        } finally {
-            setIsLoading(false);
-        }
+        const [profileData, entries] = await Promise.all([getProfile(), getAllWeightEntries()]);
+        setProfile(profileData);
+        setWeightEntries(entries); // du plus récent au plus ancien
     }, []);
 
     useEffect(() => {
-        loadData().catch(console.error);
+        loadData().catch(console.error).finally(() => setIsLoading(false));
     }, [loadData]);
 
-    const bmiData = useMemo(() => {
-        const parsedHeight = parseFloat(heightCm || String(profile?.heightCm ?? ''));
-        const latestWeight = latestWeightEntry?.weightKg ?? null;
+    const latest = weightEntries[0] ?? null;
+    const heightCm = profile?.heightCm ?? null;
 
-        if (!parsedHeight || parsedHeight <= 0 || latestWeight === null) {
-            return null;
-        }
+    const bmi = useMemo(() => {
+        if (!heightCm || heightCm <= 0 || !latest) return null;
+        const value = calculateBmi(heightCm, latest.weightKg);
+        return { value, category: getBmiCategory(value) };
+    }, [heightCm, latest]);
 
-        const bmi = calculateBmi(parsedHeight, latestWeight);
-        return {
-            value: bmi,
-            category: getBmiCategory(bmi),
-        };
-    }, [heightCm, latestWeightEntry, profile?.heightCm]);
+    const startEditingHeight = () => {
+        setHeightDraft(heightCm ? String(heightCm).replace('.', ',') : '');
+        setIsEditingHeight(true);
+    };
 
-    const handleSaveHeight = async () => {
-        const parsedHeight = parseFloat(heightCm);
-        if (!parsedHeight || parsedHeight <= 0) {
+    const saveHeight = async () => {
+        const parsed = parseDecimal(heightDraft);
+        setIsEditingHeight(false);
+        if (!heightDraft.trim() || parsed === heightCm) return;
+        if (!parsed || parsed <= 0) {
             Alert.alert('Erreur', 'La taille doit être un nombre positif');
             return;
         }
-
-        setIsSavingHeight(true);
         try {
-            await upsertProfile(parsedHeight);
+            await upsertProfile(parsed);
             await loadData();
         } catch (error) {
             console.error(error);
-            Alert.alert('Erreur', 'Impossible d\'enregistrer la taille');
-        } finally {
-            setIsSavingHeight(false);
+            Alert.alert('Erreur', "Impossible d'enregistrer la taille");
         }
     };
 
-    const handleAddWeight = async () => {
-        const parsedWeight = parseFloat(weightKg);
-        if (!parsedWeight || parsedWeight <= 0) {
+    const addWeight = async () => {
+        const parsed = parseDecimal(weightDraft);
+        if (!parsed || parsed <= 0) {
             Alert.alert('Erreur', 'Le poids doit être un nombre positif');
             return;
         }
-
         setIsAddingWeight(true);
         try {
-            await addWeightEntry(new Date(), parsedWeight);
-            setWeightKg('');
+            await addWeightEntry(new Date(), parsed);
+            setWeightDraft('');
             await loadData();
         } catch (error) {
             console.error(error);
-            Alert.alert('Erreur', 'Impossible d\'ajouter l\'entrée de poids');
+            Alert.alert('Erreur', "Impossible d'ajouter l'entrée de poids");
         } finally {
             setIsAddingWeight(false);
         }
     };
 
-    const handleDeleteWeight = (entry: WeightEntry) => {
-        Alert.alert(
-            'Supprimer',
-            `Supprimer l\'entrée du ${formatDate(entry.date)} ?`,
-            [
-                { text: 'Annuler', style: 'cancel' },
-                {
-                    text: 'Supprimer',
-                    style: 'destructive',
-                    onPress: async () => {
-                        try {
-                            await deleteWeightEntry(entry.id);
-                            await loadData();
-                        } catch (error) {
-                            console.error(error);
-                            Alert.alert('Erreur', 'Impossible de supprimer cette entrée');
-                        }
-                    },
-                },
-            ]
-        );
+    const confirmDelete = async () => {
+        if (!deleteTarget) return;
+        try {
+            await deleteWeightEntry(deleteTarget.id);
+            await loadData();
+        } catch (error) {
+            console.error(error);
+            Alert.alert('Erreur', 'Impossible de supprimer cette entrée');
+        } finally {
+            setDeleteTarget(null);
+        }
     };
-
-    function formatDate(timestamp: number): string {
-        return new Date(timestamp).toLocaleDateString('fr-FR');
-    }
 
     if (isLoading) {
         return (
-            <View style={s.centerContainer}>
-                <ActivityIndicator size="large" color={colors.accentPrimary} />
-                <Text style={s.loadingText}>Chargement du profil...</Text>
-            </View>
+            <Screen>
+                <ScreenTitle title="Profil" />
+                <ActivityIndicator color={colors.accent} style={s.loader} />
+            </Screen>
         );
     }
 
     return (
-        <ScrollView style={s.container} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-            <Text style={s.sectionTitle}>Profil</Text>
-            <ListCard>
-                <Text style={s.label}>Taille (cm)</Text>
-                <TextInput
-                    style={s.input}
-                    keyboardType="numeric"
-                    value={heightCm}
-                    onChangeText={setHeightCm}
-                    placeholder="ex : 178"
-                    placeholderTextColor={colors.textSecondary}
-                />
-                <TouchableOpacity style={[s.primaryButton, isSavingHeight && s.buttonDisabled]} onPress={handleSaveHeight} disabled={isSavingHeight}>
-                    {isSavingHeight
-                        ? <ActivityIndicator size="small" color={colors.background} />
-                        : <Text style={s.primaryButtonText}>Enregistrer</Text>}
-                </TouchableOpacity>
-            </ListCard>
+        <Screen scroll gap={space.xl}>
+            <ScreenTitle title="Profil" />
 
-            <Text style={s.sectionTitle}>IMC</Text>
-            <ListCard>
-                {bmiData ? (
-                    <>
-                        <Text style={s.bmiValue}>{bmiData.value.toFixed(1)}</Text>
-                        <Text style={s.bmiCategory}>{bmiData.category}</Text>
-                        <Text style={s.helperText}>Calculé à partir de votre dernier poids enregistré</Text>
-                    </>
-                ) : (
-                    <Text style={s.helperText}>Renseignez votre taille et un poids pour calculer l'IMC</Text>
-                )}
-            </ListCard>
-
-            <Text style={s.sectionTitle}>Historique de poids</Text>
-            <ListCard>
-                <Text style={s.label}>Poids (kg)</Text>
-                <TextInput
-                    style={s.input}
-                    keyboardType="numeric"
-                    value={weightKg}
-                    onChangeText={setWeightKg}
-                    placeholder="ex : 74.5"
-                    placeholderTextColor={colors.textSecondary}
-                />
-                <Text style={s.helperText}>Date : {formatDate(Date.now())}</Text>
-                <TouchableOpacity style={[s.primaryButton, isAddingWeight && s.buttonDisabled, s.addButton]} onPress={handleAddWeight} disabled={isAddingWeight}>
-                    {isAddingWeight
-                        ? <ActivityIndicator size="small" color={colors.background} />
-                        : <Text style={s.primaryButtonText}>Ajouter</Text>}
-                </TouchableOpacity>
-            </ListCard>
-
-            {weightEntries.length === 0 ? (
-                <Text style={s.emptyText}>Aucune entrée de poids</Text>
-            ) : (
-                weightEntries.map((entry) => (
-                    <ListCard key={entry.id}>
-                        <View style={s.entryRow}>
-                            <View style={s.entryMain}>
-                                <Text style={s.entryWeight}>{entry.weightKg.toFixed(1)} kg</Text>
-                                <Text style={s.entryDate}>{formatDate(entry.date)}</Text>
-                            </View>
-                            <View style={s.entryActions}>
-                                <ActionIconButton icon="delete-outline" variant="danger" onPress={() => handleDeleteWeight(entry)} />
-                            </View>
+            {/* IMC */}
+            <Surface radius={radius.hero} style={s.bmiCard}>
+                <View style={s.bmiHead}>
+                    <View>
+                        <SectionLabel>IMC</SectionLabel>
+                        <Text style={s.bmiValue}>{bmi ? formatDecimal(bmi.value) : '—'}</Text>
+                    </View>
+                    {bmi && latest && heightCm ? (
+                        <View style={s.bmiInfo}>
+                            <Text style={s.bmiCategory}>{bmi.category}</Text>
+                            <Text style={s.meta}>
+                                {formatDecimal(latest.weightKg)} kg · {formatHeight(heightCm)}
+                            </Text>
                         </View>
-                    </ListCard>
-                ))
-            )}
-        </ScrollView>
+                    ) : null}
+                </View>
+                {bmi ? (
+                    <BmiGauge bmi={bmi.value} />
+                ) : (
+                    <Text style={s.meta}>Renseignez votre taille et un poids pour calculer l'IMC.</Text>
+                )}
+            </Surface>
+
+            {/* Taille : ligne cliquable, édition sur place */}
+            <Surface radius={radius.xl} style={s.heightRow}>
+                <Text style={s.heightLabel}>Taille</Text>
+                {isEditingHeight ? (
+                    <View style={s.heightEdit}>
+                        <TextInput
+                            style={s.heightInput}
+                            value={heightDraft}
+                            onChangeText={setHeightDraft}
+                            keyboardType="decimal-pad"
+                            autoFocus
+                            selectTextOnFocus
+                            returnKeyType="done"
+                            // Valider le clavier fait perdre le focus : une seule sauvegarde, au blur
+                            onBlur={saveHeight}
+                            placeholder="175"
+                            placeholderTextColor={colors.textDecor}
+                            accessibilityLabel="Taille en centimètres"
+                        />
+                        <Text style={s.unit}>cm</Text>
+                    </View>
+                ) : (
+                    <Pressable
+                        onPress={startEditingHeight}
+                        accessibilityRole="button"
+                        accessibilityLabel={heightCm ? `Taille ${formatHeight(heightCm)}, modifier` : 'Renseigner la taille'}
+                        style={({ pressed }) => [s.heightButton, pressed && s.pressed]}
+                    >
+                        <Text style={[s.heightValue, !heightCm && s.heightEmpty]}>
+                            {heightCm ? formatHeight(heightCm) : 'Renseigner'}
+                        </Text>
+                        <Icon name="chevronRight" size={16} color={colors.text2} />
+                    </Pressable>
+                )}
+            </Surface>
+
+            {/* Poids */}
+            <View style={s.section}>
+                <SectionLabel>Poids</SectionLabel>
+                {weightEntries.length >= 2 ? (
+                    <Surface radius={radius.xl} style={s.chartCard}>
+                        <WeightChart entries={weightEntries} />
+                    </Surface>
+                ) : null}
+
+                <View style={s.addRow}>
+                    <View style={s.weightField}>
+                        <TextInput
+                            style={s.weightInput}
+                            value={weightDraft}
+                            onChangeText={setWeightDraft}
+                            keyboardType="decimal-pad"
+                            placeholder="Nouveau poids"
+                            placeholderTextColor={colors.text2}
+                            returnKeyType="done"
+                            onSubmitEditing={addWeight}
+                            accessibilityLabel="Nouveau poids en kg"
+                        />
+                        <Text style={s.unit}>kg</Text>
+                    </View>
+                    <PrimaryButton label="Ajouter" onPress={addWeight} loading={isAddingWeight} style={s.addButton} />
+                </View>
+
+                {weightEntries.length === 0 ? (
+                    <Text style={s.meta}>Aucune pesée pour l'instant.</Text>
+                ) : (
+                    <View>
+                        {weightEntries.map((entry) => (
+                            <Pressable
+                                key={entry.id}
+                                onLongPress={() => setDeleteTarget(entry)}
+                                accessibilityHint="Appui long pour supprimer"
+                                style={({ pressed }) => [s.entry, pressed && s.pressed]}
+                            >
+                                <Text style={s.entryDate}>{formatDay(entry.date)}</Text>
+                                <Text style={s.entryValue}>{formatDecimal(entry.weightKg)} kg</Text>
+                            </Pressable>
+                        ))}
+                        <Text style={s.hint}>Appui long sur une pesée pour la supprimer.</Text>
+                    </View>
+                )}
+            </View>
+
+            <ConfirmDialog
+                visible={!!deleteTarget}
+                title="Supprimer la pesée ?"
+                message={deleteTarget ? `La pesée du ${formatDay(deleteTarget.date)} (${formatDecimal(deleteTarget.weightKg)} kg) sera supprimée.` : ''}
+                confirmLabel="Supprimer"
+                onConfirm={confirmDelete}
+                onCancel={() => setDeleteTarget(null)}
+            />
+        </Screen>
     );
 }
 
 const s = StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.background },
-    content: { padding: 16, paddingBottom: 48 },
-    centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background, paddingHorizontal: 16 },
-    loadingText: { marginTop: 12, fontSize: 14, color: colors.textSecondary },
-    sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.accentPrimary, marginTop: 8, marginBottom: 12 },
-    label: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6 },
-    input: { backgroundColor: colors.surfaceElevated, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: colors.textPrimary },
-    primaryButton: { marginTop: 12, minHeight: 48, borderRadius: 8, backgroundColor: colors.accentPrimary, alignItems: 'center', justifyContent: 'center' },
-    primaryButtonText: { color: colors.background, fontSize: 14, fontWeight: '700' },
-    buttonDisabled: { opacity: 0.5 },
-    bmiValue: { color: colors.accentPrimary, fontSize: 42, fontWeight: '700', textAlign: 'center', marginBottom: 8 },
-    bmiCategory: { color: colors.textPrimary, fontSize: 18, fontWeight: '700', textAlign: 'center', marginBottom: 8 },
-    helperText: { color: colors.textSecondary, fontSize: 13, lineHeight: 18 },
-    addButton: { marginTop: 10 },
-    emptyText: { color: colors.textSecondary, fontSize: 14, fontStyle: 'italic', marginTop: 4 },
-    entryRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-    entryMain: { flex: 1 },
-    entryActions: { flexDirection: 'row', gap: 8, justifyContent: 'flex-end', paddingTop: 2 },
-    entryWeight: { color: colors.textPrimary, fontSize: 15, fontWeight: '700', marginBottom: 4 },
-    entryDate: { color: colors.textSecondary, fontSize: 12 },
+    loader: { marginTop: space.xxxl },
+    pressed: { opacity: 0.7 },
+    meta: { ...type.meta, color: colors.text2 },
+    bmiCard: { padding: 22, gap: 18 },
+    bmiHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: space.md },
+    bmiValue: { ...type.displayS, color: colors.text, marginTop: 6 },
+    bmiInfo: { alignItems: 'flex-end', gap: space.xs, flexShrink: 1 },
+    bmiCategory: { fontFamily: fonts.bodySemi, fontSize: 15, lineHeight: 20, color: colors.accent, textAlign: 'right' },
+    heightRow: {
+        minHeight: 56,
+        paddingLeft: 18,
+        paddingRight: space.sm,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    heightLabel: { ...type.bodyMedium, fontSize: 15, color: colors.text },
+    heightButton: { height: 44, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+    heightValue: { ...type.cardTitle, color: colors.text },
+    heightEmpty: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.text2 },
+    heightEdit: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 10 },
+    heightInput: {
+        ...type.cardTitle,
+        minWidth: 64,
+        height: 44,
+        paddingVertical: 0,
+        textAlign: 'right',
+        color: colors.text,
+    },
+    unit: { fontFamily: fonts.body, fontSize: 14, color: colors.text2 },
+    section: { gap: space.md },
+    chartCard: { paddingTop: space.lg, paddingHorizontal: space.lg, paddingBottom: space.md },
+    addRow: { flexDirection: 'row', gap: space.sm },
+    weightField: {
+        flex: 1,
+        height: 52,
+        borderRadius: radius.md,
+        backgroundColor: colors.surface2,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: space.lg,
+        gap: 6,
+    },
+    weightInput: { flex: 1, fontFamily: fonts.body, fontSize: 15, color: colors.text, paddingVertical: 0 },
+    addButton: { height: 52, paddingHorizontal: space.xl, borderRadius: radius.md },
+    entry: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'baseline',
+        paddingVertical: 10,
+        paddingHorizontal: space.xs,
+        borderBottomWidth: 1,
+        borderBottomColor: colors.hairline,
+    },
+    entryDate: { fontFamily: fonts.body, fontSize: 14, color: colors.text2 },
+    entryValue: { fontFamily: fonts.displaySemi, fontSize: 20, lineHeight: 24, color: colors.text },
+    hint: { ...type.caption, color: colors.text2, textAlign: 'center', marginTop: space.md },
 });
