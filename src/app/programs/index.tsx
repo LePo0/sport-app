@@ -120,19 +120,20 @@ export default function ProgramsListScreen() {
                     <SectionLabel>Tous les programmes</SectionLabel>
                     <View style={s.list}>
                         {others.map((program) => (
-                            <Pressable
-                                key={program.id}
-                                onPress={() => openEditor(program.id)}
-                                accessibilityRole="button"
-                                accessibilityLabel={`Modifier ${program.name}`}
-                                style={({ pressed }) => [s.row, pressed && s.pressed]}
-                            >
-                                <View style={s.rowBody}>
+                            // Deux boutons frères, pas imbriqués : un bouton dans un bouton n'est pas
+                            // atteignable séparément avec TalkBack / VoiceOver
+                            <View key={program.id} style={s.row}>
+                                <Pressable
+                                    onPress={() => openEditor(program.id)}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Modifier ${program.name}`}
+                                    style={({ pressed }) => [s.rowBody, pressed && s.pressed]}
+                                >
                                     <Text style={s.rowName} numberOfLines={1}>{program.name}</Text>
                                     <Text style={s.meta}>
                                         {plural(program.rounds, 'tour')} · {plural(program.exerciseCount, 'exercice')}
                                     </Text>
-                                </View>
+                                </Pressable>
                                 {/* Bouton play : icône cyan, sans glow (le seul glow est « Lancer la séance ») */}
                                 <IconButton
                                     icon="play"
@@ -141,7 +142,7 @@ export default function ProgramsListScreen() {
                                     onPress={() => play(program.id)}
                                     accessibilityLabel={`Lancer ${program.name}`}
                                 />
-                            </Pressable>
+                            </View>
                         ))}
                     </View>
                 </View>
@@ -168,13 +169,12 @@ const s = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 14,
-        paddingVertical: 14,
-        paddingLeft: 18,
         paddingRight: 14,
         borderRadius: radius.xl,
         backgroundColor: colors.surface,
     },
     pressed: { opacity: 0.8 },
-    rowBody: { flex: 1, gap: space.xs },
+    // La zone « Modifier » couvre toute la ligne sauf le bouton play (marges comprises)
+    rowBody: { flex: 1, gap: space.xs, paddingVertical: 14, paddingLeft: 18 },
     rowName: { ...type.cardTitle, color: colors.text },
 });
