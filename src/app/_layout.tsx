@@ -1,85 +1,56 @@
 import React, { useEffect } from 'react';
 import { View, Text } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
+import { Tabs } from 'expo-router/js-tabs';
 import { useFonts } from 'expo-font';
 import { BarlowCondensed_600SemiBold, BarlowCondensed_700Bold } from '@expo-google-fonts/barlow-condensed';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useDatabaseMigrations } from '../hooks/useDatabaseMigrations';
 import { ErrorBoundary } from '../components/ErrorBoundary';
+import { Icon } from '../components/ui/Icon';
+import { TabBar } from '../components/ui/TabBar';
 import { colors } from '../theme/colors';
 
 // Garde le splash natif jusqu'au chargement des polices et de la base
 SplashScreen.preventAutoHideAsync();
 
 function AppTabs() {
-    const insets = useSafeAreaInsets();
-
     return (
         <Tabs
+            tabBar={(props) => <TabBar {...props} />}
             screenOptions={{
                 headerShown: false,
-                tabBarStyle: {
-                    backgroundColor: colors.surfaceElevated,
-                    borderTopColor: colors.border,
-                    borderTopWidth: 1,
-                    height: 60 + insets.bottom,
-                    paddingTop: 8,
-                    paddingBottom: Math.max(insets.bottom, 8),
-                },
-                tabBarActiveTintColor: colors.accentPrimary,
-                tabBarInactiveTintColor: colors.textSecondary,
-                tabBarLabelStyle: {
-                    fontSize: 12,
-                    fontWeight: '700',
-                },
-                sceneStyle: {
-                    backgroundColor: colors.background,
-                },
+                sceneStyle: { backgroundColor: colors.bg },
             }}
         >
-            <Tabs.Screen
-                name="index"
-                options={{
-                    href: null,
-                }}
-            />
+            <Tabs.Screen name="index" options={{ href: null }} />
             <Tabs.Screen
                 name="exercises"
                 options={{
                     title: 'Exercices',
-                    tabBarIcon: ({ color }) => (
-                        <MaterialCommunityIcons name="arm-flex" size={22} color={color} />
-                    ),
+                    tabBarIcon: ({ color, size }) => <Icon name="dumbbell" size={size} color={color} strokeWidth={1.8} />,
                 }}
             />
             <Tabs.Screen
                 name="programs"
                 options={{
                     title: 'Programmes',
-                    tabBarIcon: ({ color }) => (
-                        <MaterialCommunityIcons name="clipboard-list-outline" size={22} color={color} />
-                    ),
+                    tabBarIcon: ({ color, size }) => <Icon name="list" size={size} color={color} strokeWidth={1.8} />,
                 }}
             />
             <Tabs.Screen
                 name="sessions"
                 options={{
                     title: 'Séances',
-                    tabBarIcon: ({ color }) => (
-                        <MaterialCommunityIcons name="calendar-month-outline" size={22} color={color} />
-                    ),
+                    tabBarIcon: ({ color, size }) => <Icon name="calendar" size={size} color={color} strokeWidth={1.8} />,
                 }}
             />
             <Tabs.Screen
                 name="profile"
                 options={{
                     title: 'Profil',
-                    tabBarIcon: ({ color }) => (
-                        <MaterialCommunityIcons name="account-circle-outline" size={22} color={color} />
-                    ),
+                    tabBarIcon: ({ color, size }) => <Icon name="user" size={size} color={color} strokeWidth={1.8} />,
                 }}
             />
         </Tabs>
