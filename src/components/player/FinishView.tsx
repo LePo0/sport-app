@@ -5,16 +5,11 @@ import { textGlow } from '../../theme/glow';
 import { fonts, type } from '../../theme/typography';
 import { space } from '../../theme/layout';
 import { formatClock } from '../../services/format';
+import { FinishStats } from '../../services/finishStats';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { SecondaryButton } from '../ui/SecondaryButton';
 import { Stat } from '../ui/Stat';
 import { Surface } from '../ui/Surface';
-
-export interface FinishStats {
-    rounds: number;
-    exercisesPlayed: number;
-    totalReps: number;
-}
 
 interface FinishViewProps {
     programName: string;

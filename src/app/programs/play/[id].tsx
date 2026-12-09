@@ -17,7 +17,8 @@ import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { PlayerHeader } from '../../../components/player/PlayerHeader';
 import { ExerciseStepView, NextInfo } from '../../../components/player/ExerciseStepView';
 import { RestStepView } from '../../../components/player/RestStepView';
-import { FinishView, FinishStats } from '../../../components/player/FinishView';
+import { FinishView } from '../../../components/player/FinishView';
+import { computeFinishStats } from '../../../services/finishStats';
 
 type ExerciseSet = Extract<PlayerAction, { kind: 'exercise-set' }>;
 
@@ -291,18 +292,7 @@ export default function ProgramPlayerScreen() {
         setPlayedRounds((prev) => prev + 1);
     }
 
-    // Stats de fin calculées depuis la séquence jouée (pas de nouvelle table)
-    const finishStats = useMemo<FinishStats>(() => {
-        const sets = sequence.filter((a): a is ExerciseSet => a.kind === 'exercise-set');
-        return {
-            rounds: playedRounds,
-            exercisesPlayed: sets.filter((a) => a.setIndex === 0).length,
-            totalReps: sets.reduce(
-                (sum, a) => sum + (a.step.exerciseMetricType === MetricType.REPS ? a.step.reps ?? 0 : 0),
-                0
-            ),
-        };
-    }, [sequence, playedRounds]);
+    const finishStats = useMemo(() => computeFinishStats(sequence, playedRounds), [sequence, playedRounds]);
 
     const quitDialog = (
         <ConfirmDialog
