@@ -22,7 +22,7 @@ export default function ProgramsLayout() {
                 name="[id]"
                 options={({ route }) => {
                     const id = (route.params as { id?: string })?.id;
-                    return { title: id && id !== 'new' ? 'Modifier' : 'Nouveau programme' };
+                    return { title: id && id !== 'new' ? 'Modifier' : 'Nouveau programme', headerShown: false };
                 }}
             />
             <Stack.Screen

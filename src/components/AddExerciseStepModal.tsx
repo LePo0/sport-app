@@ -1,9 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { Modal, View, Text, TextInput, TouchableOpacity, FlatList, StyleSheet } from 'react-native';
+import { Modal, View, Text, TextInput, Pressable, FlatList, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Exercise } from '../types/exercise';
 import { MetricType } from '../types/enums';
 import { colors } from '../theme/colors';
+import { fonts, type } from '../theme/typography';
+import { radius, space } from '../theme/layout';
+import { PrimaryButton } from './ui/PrimaryButton';
+import { SecondaryButton } from './ui/SecondaryButton';
+import { SectionLabel } from './ui/SectionLabel';
 
 interface Props {
     visible: boolean;
@@ -51,77 +56,61 @@ export function AddExerciseStepModal({ visible, exercises, onAdd, onCancel }: Pr
         );
     };
 
-
     return (
-        <Modal transparent animationType="slide" visible={visible} onRequestClose={onCancel}>
+        <Modal transparent animationType="slide" visible={visible} onRequestClose={onCancel} statusBarTranslucent>
             <View style={s.overlay}>
-                <View style={[s.sheet, { paddingBottom: 20 + Math.max(insets.bottom, 12) }]}>
-                    <Text style={s.title}>Ajouter un exercice</Text>
+                <View style={[s.sheet, { paddingBottom: space.xl + Math.max(insets.bottom, space.md) }]}>
+                    <Text style={s.title} accessibilityRole="header">Ajouter un exercice</Text>
 
-                    <Text style={s.label}>Choisir</Text>
+                    <SectionLabel>Exercice</SectionLabel>
                     <FlatList
                         data={exercises}
-                        keyExtractor={e => e.id}
+                        keyExtractor={(e) => e.id}
                         style={s.list}
-                        renderItem={({ item }) => (
-                            <TouchableOpacity
-                                style={[s.item, selected?.id === item.id && s.itemSelected]}
-                                onPress={() => setSelected(item)}
-                            >
-                                <Text style={[s.itemName, selected?.id === item.id && s.itemNameSelected]}>
-                                    {item.name}
-                                </Text>
-                                <Text style={s.badge}>
-                                    {item.metricType === MetricType.REPS ? 'Rép.' : 'Durée'}
-                                </Text>
-                            </TouchableOpacity>
-                        )}
+                        contentContainerStyle={s.listContent}
+                        ListEmptyComponent={<Text style={s.empty}>Aucun exercice : créez-en un dans l'onglet Exercices.</Text>}
+                        renderItem={({ item }) => {
+                            const isSelected = selected?.id === item.id;
+                            return (
+                                <Pressable
+                                    style={[s.item, isSelected && s.itemSelected]}
+                                    onPress={() => setSelected(item)}
+                                    accessibilityRole="radio"
+                                    accessibilityState={{ selected: isSelected }}
+                                >
+                                    <Text style={[s.itemName, isSelected && s.itemNameSelected]} numberOfLines={1}>
+                                        {item.name}
+                                    </Text>
+                                    <Text style={s.itemMeta}>
+                                        {item.metricType === MetricType.REPS ? 'Répétitions' : 'Durée'}
+                                    </Text>
+                                </Pressable>
+                            );
+                        }}
                     />
 
                     {selected && (
                         <View style={s.values}>
                             {selected.metricType === MetricType.REPS ? (
                                 <View style={s.row}>
-                                    <View style={s.half}>
-                                        <Text style={s.label}>Séries</Text>
-                                        <TextInput style={s.input} keyboardType="numeric" value={sets}
-                                            onChangeText={setSets} placeholder="3" placeholderTextColor={colors.textSecondary} />
-                                    </View>
-                                    <View style={s.half}>
-                                        <Text style={s.label}>Répétitions</Text>
-                                        <TextInput style={s.input} keyboardType="numeric" value={reps}
-                                            onChangeText={setReps} placeholder="12" placeholderTextColor={colors.textSecondary} />
-                                    </View>
+                                    <NumberField label="Séries" value={sets} onChange={setSets} placeholder="3" />
+                                    <NumberField label="Répétitions" value={reps} onChange={setReps} placeholder="12" />
                                 </View>
                             ) : (
-                                <>
-                                    <Text style={s.label}>Durée (secondes)</Text>
-                                    <TextInput style={s.input} keyboardType="numeric" value={duration}
-                                        onChangeText={setDuration} placeholder="60" placeholderTextColor={colors.textSecondary} />
-                                </>
+                                <View style={s.row}>
+                                    <NumberField label="Durée (s)" value={duration} onChange={setDuration} placeholder="60" />
+                                </View>
                             )}
                             <View style={s.row}>
-                                <View style={s.half}>
-                                    <Text style={s.label}>Repos après série (s)</Text>
-                                    <TextInput style={s.input} keyboardType="numeric" value={restAfterSet}
-                                        onChangeText={setRestAfterSet} placeholder="20" placeholderTextColor={colors.textSecondary} />
-                                </View>
-                                <View style={s.half}>
-                                    <Text style={s.label}>Repos après exercice (s)</Text>
-                                    <TextInput style={s.input} keyboardType="numeric" value={restAfterExercise}
-                                        onChangeText={setRestAfterExercise} placeholder="45" placeholderTextColor={colors.textSecondary} />
-                                </View>
+                                <NumberField label="Repos entre séries (s)" value={restAfterSet} onChange={setRestAfterSet} placeholder="20" rest />
+                                <NumberField label="Repos après (s)" value={restAfterExercise} onChange={setRestAfterExercise} placeholder="45" rest />
                             </View>
                         </View>
                     )}
 
                     <View style={s.actions}>
-                        <TouchableOpacity style={s.cancelBtn} onPress={onCancel}>
-                            <Text style={s.cancelLabel}>Annuler</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={[s.addBtn, !canAdd && s.addBtnDisabled]} onPress={handleAdd} disabled={!canAdd}>
-                            <Text style={s.addLabel}>Ajouter</Text>
-                        </TouchableOpacity>
+                        <SecondaryButton label="Annuler" onPress={onCancel} style={s.action} />
+                        <PrimaryButton label="Ajouter" onPress={handleAdd} disabled={!canAdd} style={s.action} />
                     </View>
                 </View>
             </View>
@@ -129,25 +118,74 @@ export function AddExerciseStepModal({ visible, exercises, onAdd, onCancel }: Pr
     );
 }
 
+interface NumberFieldProps {
+    label: string;
+    value: string;
+    onChange: (value: string) => void;
+    placeholder: string;
+    /** Durée de repos : valeur en ambre. */
+    rest?: boolean;
+}
+
+function NumberField({ label, value, onChange, placeholder, rest = false }: NumberFieldProps) {
+    return (
+        <View style={s.field}>
+            <Text style={s.fieldLabel}>{label}</Text>
+            <TextInput
+                style={[s.input, rest && { color: colors.rest }]}
+                keyboardType="numeric"
+                value={value}
+                onChangeText={onChange}
+                placeholder={placeholder}
+                placeholderTextColor={colors.textDecor}
+                accessibilityLabel={label}
+            />
+        </View>
+    );
+}
+
 const s = StyleSheet.create({
     overlay: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
-    sheet: { backgroundColor: colors.surfaceElevated, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingTop: 20, paddingHorizontal: 20, maxHeight: '85%' },
-    title: { fontSize: 17, fontWeight: '700', color: colors.textPrimary, marginBottom: 16 },
-    label: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6 },
-    list: { maxHeight: 180, marginBottom: 12 },
-    item: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 8, marginBottom: 4, backgroundColor: colors.surface },
-    itemSelected: { backgroundColor: colors.accentPrimary },
-    itemName: { fontSize: 14, color: colors.textPrimary, flex: 1 },
-    itemNameSelected: { color: colors.background, fontWeight: '600' },
-    badge: { fontSize: 11, color: colors.textSecondary, marginLeft: 8 },
-    values: { marginBottom: 16 },
-    row: { flexDirection: 'row', gap: 12 },
-    half: { flex: 1 },
-    input: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: colors.textPrimary },
-    actions: { flexDirection: 'row', gap: 12, marginTop: 4 },
-    cancelBtn: { flex: 1, paddingVertical: 12, borderRadius: 8, borderWidth: 1, borderColor: colors.border, alignItems: 'center' },
-    cancelLabel: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
-    addBtn: { flex: 1, paddingVertical: 12, borderRadius: 8, backgroundColor: colors.accentPrimary, alignItems: 'center' },
-    addBtnDisabled: { opacity: 0.4 },
-    addLabel: { fontSize: 14, fontWeight: '700', color: colors.background },
+    sheet: {
+        backgroundColor: colors.surface,
+        borderTopLeftRadius: radius.hero,
+        borderTopRightRadius: radius.hero,
+        paddingTop: space.xxl,
+        paddingHorizontal: space.xl,
+        maxHeight: '88%',
+        gap: space.md,
+    },
+    title: { ...type.cardTitle, color: colors.text },
+    list: { maxHeight: 220, flexGrow: 0 },
+    listContent: { gap: space.xs },
+    empty: { ...type.meta, color: colors.text2 },
+    item: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: space.md,
+        minHeight: 48,
+        paddingHorizontal: space.lg,
+        borderRadius: radius.md,
+        backgroundColor: colors.surface2,
+    },
+    itemSelected: { backgroundColor: colors.accentSoft },
+    itemName: { ...type.bodyMedium, fontSize: 15, color: colors.text, flex: 1 },
+    itemNameSelected: { color: colors.accent, fontFamily: fonts.bodySemi },
+    itemMeta: { ...type.caption, color: colors.text2 },
+    values: { gap: space.md },
+    row: { flexDirection: 'row', gap: space.md },
+    field: { flex: 1, gap: 6 },
+    fieldLabel: { ...type.caption, color: colors.text2 },
+    input: {
+        height: 48,
+        paddingHorizontal: 14,
+        borderRadius: radius.md,
+        backgroundColor: colors.surface2,
+        fontFamily: fonts.display,
+        fontSize: 24,
+        color: colors.text,
+    },
+    actions: { flexDirection: 'row', gap: space.sm, marginTop: space.xs },
+    action: { flex: 1 },
 });

@@ -1,23 +1,39 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import {
-    View, Text, TextInput, TouchableOpacity, ScrollView,
-    StyleSheet, Alert, ActivityIndicator,
-} from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { View, Text, TextInput, StyleSheet, Alert } from 'react-native';
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { colors } from '../../theme/colors';
+import { type } from '../../theme/typography';
+import { radius, space } from '../../theme/layout';
 import { StepType, MetricType } from '../../types/enums';
 import { StepWithExercise } from '../../types/program';
 import { Exercise } from '../../types/exercise';
 import { findAllExercises } from '../../db/queries/exerciseDao';
-import { createProgram, getProgramById, updateProgram } from '../../db/queries/programDao';
-import {
-    getStepsForProgram, replaceProgramSteps,
-} from '../../db/queries/programStepDao';
+import { createProgram, deleteProgram, getProgramById, updateProgram } from '../../db/queries/programDao';
+import { getStepsForProgram, replaceProgramSteps } from '../../db/queries/programStepDao';
+import { formatSeconds } from '../../services/format';
 import { AddExerciseStepModal } from '../../components/AddExerciseStepModal';
-import { HeaderBackButton } from '../../components/ui/HeaderBackButton';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { DraggableList } from '../../components/ui/DraggableList';
+import { Screen } from '../../components/ui/Screen';
+import { IconButton } from '../../components/ui/IconButton';
+import { Icon } from '../../components/ui/Icon';
+import { SectionLabel } from '../../components/ui/SectionLabel';
+import { Surface } from '../../components/ui/Surface';
+import { Stepper } from '../../components/ui/Stepper';
+import { StepRow, RestRow } from '../../components/ui/StepRow';
+import { PrimaryButton } from '../../components/ui/PrimaryButton';
+import { SecondaryButton } from '../../components/ui/SecondaryButton';
+
+const ROUNDS_MIN = 1;
+const ROUNDS_MAX = 99;
+const REST_STEP_SECONDS = 15;
+const REST_MAX_SECONDS = 600;
+
+type Dialog =
+    | { kind: 'discard'; targetPath: string }
+    | { kind: 'deleteProgram' }
+    | { kind: 'deleteStep'; step: StepWithExercise }
+    | null;
 
 export default function ProgramFormScreen() {
     const { id } = useLocalSearchParams<{ id?: string }>();
@@ -34,8 +50,7 @@ export default function ProgramFormScreen() {
     const [allExercises, setAllExercises] = useState<Exercise[]>([]);
     const [isSaving, setIsSaving] = useState(false);
     const [showExerciseModal, setShowExerciseModal] = useState(false);
-    const [showCancelDialog, setShowCancelDialog] = useState(false);
-    const [cancelTargetPath, setCancelTargetPath] = useState('/programs');
+    const [dialog, setDialog] = useState<Dialog>(null);
     const [initialName, setInitialName] = useState('');
     const [initialRounds, setInitialRounds] = useState('1');
     const [initialRestBetweenRounds, setInitialRestBetweenRounds] = useState('');
@@ -138,6 +153,18 @@ export default function ProgramFormScreen() {
         }
     };
 
+    const handleDeleteProgram = async () => {
+        setDialog(null);
+        if (!isEditMode || !id) return;
+        try {
+            await deleteProgram(id);
+            navigateAway('/programs');
+        } catch (e) {
+            Alert.alert('Erreur', 'Impossible de supprimer le programme');
+            console.error(e);
+        }
+    };
+
     const handleAddExercise = async (
         exerciseId: string, sets: number | null, reps: number | null, durationSeconds: number | null,
         restAfterSetSeconds: number, restAfterExerciseSeconds: number
@@ -178,6 +205,7 @@ export default function ProgramFormScreen() {
     };
 
     const handleDeleteStep = (stepId: string) => {
+        setDialog(null);
         setSteps((prev) => prev
             .filter((item) => item.id !== stepId)
             .map((item, index) => ({ ...item, orderIndex: index }))
@@ -188,18 +216,12 @@ export default function ProgramFormScreen() {
     const hasMetadataChanges = name !== initialName || rounds !== initialRounds || restBetweenRounds !== initialRestBetweenRounds;
     const hasUnsavedChanges = hasStepChanges || hasMetadataChanges;
 
-    const discardChangesAndExit = async (targetPath = '/programs') => {
-        navigateAway(targetPath);
-    };
-
     const handleCancel = (targetPath = '/programs') => {
         if (!hasUnsavedChanges) {
             navigateAway(targetPath);
             return;
         }
-
-        setCancelTargetPath(targetPath);
-        setShowCancelDialog(true);
+        setDialog({ kind: 'discard', targetPath });
     };
 
     useEffect(() => {
@@ -225,138 +247,113 @@ export default function ProgramFormScreen() {
         };
     }, [navigation, isSaving, hasUnsavedChanges, name, rounds, restBetweenRounds, steps, initialName, initialRounds, initialRestBetweenRounds, initialSteps]);
 
+    const roundsValue = parseInt(rounds) || ROUNDS_MIN;
+    const restValue = parseInt(restBetweenRounds) || 0;
+
     return (
-        <ScrollView
-            style={s.container}
-            contentContainerStyle={s.content}
-            keyboardShouldPersistTaps="handled"
+        <Screen
+            scroll
+            gap={22}
             scrollEnabled={!isDraggingStep}
+            footer={<PrimaryButton label="Enregistrer" onPress={handleSave} loading={isSaving} />}
         >
-            <Stack.Screen
-                options={{
-                    headerBackVisible: false,
-                    headerLeft: () => <HeaderBackButton onPress={() => handleCancel()} />,
-                }}
-            />
-            <ConfirmDialog
-                visible={showCancelDialog}
-                title="Annuler les modifications"
-                message="Quitter sans enregistrer ? Les changements non sauvegardés seront perdus."
-                confirmLabel="Quitter"
-                onCancel={() => setShowCancelDialog(false)}
-                onConfirm={() => {
-                    setShowCancelDialog(false);
-                    discardChangesAndExit(cancelTargetPath).catch(console.error);
-                }}
-            />
-            {/* Métadonnées */}
-            <Text style={s.sectionTitle}>Informations</Text>
-            <View style={s.fieldGroup}>
-                <Text style={s.label}>Nom du programme *</Text>
-                <TextInput
-                    style={s.input} value={name} onChangeText={setName}
-                    placeholder="ex : Full Body A" placeholderTextColor={colors.textSecondary}
-                />
+            {/* En-tête : retour (avec garde des modifications) + suppression */}
+            <View style={s.nav}>
+                <IconButton icon="back" variant="ghost" iconSize={22} onPress={() => handleCancel()} accessibilityLabel="Retour" />
+                {isEditMode ? (
+                    <IconButton
+                        icon="trash"
+                        variant="ghost"
+                        color={colors.text2}
+                        onPress={() => setDialog({ kind: 'deleteProgram' })}
+                        accessibilityLabel="Supprimer le programme"
+                    />
+                ) : null}
             </View>
-            <View style={s.fieldGroup}>
-                <Text style={s.label}>Nombre de tours</Text>
+
+            <View style={s.nameField}>
+                <SectionLabel>Nom du programme</SectionLabel>
                 <TextInput
-                    style={[s.input, s.inputShort]} value={rounds} onChangeText={setRounds}
-                    keyboardType="numeric" placeholderTextColor={colors.textSecondary}
-                />
-            </View>
-            <View style={s.fieldGroup}>
-                <Text style={s.label}>Repos entre tours (secondes)</Text>
-                <TextInput
-                    style={[s.input, s.inputShort]} value={restBetweenRounds} onChangeText={setRestBetweenRounds}
-                    keyboardType="numeric" placeholder="90" placeholderTextColor={colors.textSecondary}
+                    style={s.nameInput}
+                    value={name}
+                    onChangeText={setName}
+                    placeholder="Nouveau programme"
+                    placeholderTextColor={colors.text2}
+                    accessibilityLabel="Nom du programme"
                 />
             </View>
 
-            {/* Steps */}
-            <Text style={s.sectionTitle}>Séquence</Text>
-            {steps.length === 0 && (
-                <Text style={s.emptyHint}>Aucune étape — ajoutez un exercice.</Text>
-            )}
-            {steps.length > 1 && (
-                <Text style={s.emptyHint}>Glissez la poignée pour réordonner.</Text>
-            )}
-            <DraggableList
-                data={steps}
-                keyExtractor={(step) => step.id}
-                onReorder={handleReorder}
-                onDragStateChange={setIsDraggingStep}
-                renderItem={(step, idx, dragHandlers, isDragging) => (
-                    <View style={[s.stepCard, isDragging && s.stepCardDragging]}>
-                        <View style={s.dragHandle} {...dragHandlers}>
-                            <MaterialCommunityIcons name="drag-horizontal-variant" size={20} style={s.dragHandleIcon} />
-                        </View>
-                        <View style={s.stepInfo}>
-                            {step.stepType === StepType.EXERCISE ? (
-                                <>
-                                    <Text style={s.stepName}>{step.exerciseName ?? 'Exercice supprimé'}</Text>
-                                    <Text style={s.stepDetail}>
-                                        {step.exerciseMetricType === MetricType.REPS
-                                            ? `${step.sets ?? '?'} × ${step.reps ?? '?'} rép.`
-                                            : `${step.durationSeconds ?? '?'} s`}
-                                    </Text>
-                                    {(step.restAfterSetSeconds > 0 || step.restAfterExerciseSeconds > 0) && (
-                                        <Text style={s.stepDetail}>
-                                            {step.restAfterSetSeconds > 0 ? `Repos série ${step.restAfterSetSeconds}s` : null}
-                                            {step.restAfterSetSeconds > 0 && step.restAfterExerciseSeconds > 0 ? ' • ' : null}
-                                            {step.restAfterExerciseSeconds > 0 ? `Repos exercice ${step.restAfterExerciseSeconds}s` : null}
-                                        </Text>
+            <Surface style={s.settings}>
+                <Stepper
+                    label="Tours"
+                    value={String(roundsValue)}
+                    onDecrement={() => setRounds(String(Math.max(ROUNDS_MIN, roundsValue - 1)))}
+                    onIncrement={() => setRounds(String(Math.min(ROUNDS_MAX, roundsValue + 1)))}
+                    canDecrement={roundsValue > ROUNDS_MIN}
+                    canIncrement={roundsValue < ROUNDS_MAX}
+                    decrementLabel="Retirer un tour"
+                    incrementLabel="Ajouter un tour"
+                />
+                <View style={s.hairline} />
+                <Stepper
+                    label="Repos entre tours"
+                    value={`${restValue} s`}
+                    tone="rest"
+                    onDecrement={() => setRestBetweenRounds(String(Math.max(0, restValue - REST_STEP_SECONDS)))}
+                    onIncrement={() => setRestBetweenRounds(String(Math.min(REST_MAX_SECONDS, restValue + REST_STEP_SECONDS)))}
+                    canDecrement={restValue > 0}
+                    canIncrement={restValue < REST_MAX_SECONDS}
+                    decrementLabel={`Moins ${REST_STEP_SECONDS} secondes`}
+                    incrementLabel={`Plus ${REST_STEP_SECONDS} secondes`}
+                />
+            </Surface>
+
+            <View style={s.sequence}>
+                <SectionLabel hint={steps.length > 1 ? 'Glisser pour réordonner' : undefined}>Séquence</SectionLabel>
+                {steps.length === 0 ? (
+                    <Text style={s.emptyHint}>Aucune étape pour l'instant : ajoutez un exercice.</Text>
+                ) : (
+                    <DraggableList
+                        data={steps}
+                        keyExtractor={(step) => step.id}
+                        onReorder={handleReorder}
+                        onDragStateChange={setIsDraggingStep}
+                        renderItem={(step, idx, dragHandlers, isDragging) => {
+                            const isLast = idx === steps.length - 1;
+                            const restAfter = step.stepType === StepType.EXERCISE ? step.restAfterExerciseSeconds : 0;
+                            return (
+                                <View>
+                                    <StepRow
+                                        index={idx + 1}
+                                        {...describeStep(step)}
+                                        onLongPress={() => setDialog({ kind: 'deleteStep', step })}
+                                        style={isDragging ? s.stepDragging : undefined}
+                                        trailing={
+                                            <View
+                                                style={s.handle}
+                                                {...dragHandlers}
+                                                accessible
+                                                accessibilityLabel="Poignée de réordonnancement"
+                                            >
+                                                <Icon name="drag" size={18} color={colors.textDecor} />
+                                            </View>
+                                        }
+                                    />
+                                    {/* Repos après l'exercice : joué seulement entre deux étapes */}
+                                    {!isLast && restAfter > 0 ? (
+                                        <RestRow label={`Repos ${formatSeconds(restAfter)}`} />
+                                    ) : (
+                                        <View style={s.stepGap} />
                                     )}
-                                </>
-                            ) : (
-                                <>
-                                    <Text style={s.stepName}>Pause</Text>
-                                    <Text style={s.stepDetail}>{step.durationSeconds ?? '?'} s</Text>
-                                </>
-                            )}
-                        </View>
-                        <View style={s.stepActions}>
-                            <TouchableOpacity style={[s.iconBtn, s.iconBtnDanger]} onPress={() => handleDeleteStep(step.id)}>
-                                <MaterialCommunityIcons name="delete-outline" size={18} style={[s.iconBtnIcon, s.iconBtnIconDanger]} />
-                            </TouchableOpacity>
-                        </View>
-                    </View>
+                                </View>
+                            );
+                        }}
+                    />
                 )}
-            />
-
-            {/* Boutons ajout */}
-            <View style={s.addRow}>
-                <TouchableOpacity style={s.addBtn} onPress={() => setShowExerciseModal(true)}>
-                    <Text style={s.addBtnText}>+ Exercice</Text>
-                </TouchableOpacity>
-            </View>
-
-            {programId && steps.length > 0 ? (
-                <TouchableOpacity
-                    style={s.playBtn}
-                    onPress={() => router.push(`/programs/play/${programId}`)}
-                >
-                    <Text style={s.playBtnText}>Lancer le programme</Text>
-                </TouchableOpacity>
-            ) : null}
-
-            {/* Enregistrer */}
-            <View style={s.footerActions}>
-                <TouchableOpacity
-                    style={s.cancelBtn}
-                    onPress={() => handleCancel()}
-                    disabled={isSaving}
-                >
-                    <Text style={s.cancelBtnText}>Annuler</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                    style={[s.saveBtn, isSaving && s.saveBtnDisabled]}
-                    onPress={handleSave} disabled={isSaving}
-                >
-                    {isSaving
-                        ? <ActivityIndicator size="small" color={colors.background} />
-                        : <Text style={s.saveBtnText}>Enregistrer</Text>}
-                </TouchableOpacity>
+                <SecondaryButton label="+ Exercice" onPress={() => setShowExerciseModal(true)} style={s.addButton} />
+                {steps.length > 0 ? (
+                    <Text style={s.hint}>Appui long sur une étape pour la retirer.</Text>
+                ) : null}
             </View>
 
             <AddExerciseStepModal
@@ -365,42 +362,78 @@ export default function ProgramFormScreen() {
                 onAdd={handleAddExercise}
                 onCancel={() => setShowExerciseModal(false)}
             />
-        </ScrollView>
+
+            <ConfirmDialog
+                visible={dialog?.kind === 'discard'}
+                title="Quitter sans enregistrer ?"
+                message="Les changements non sauvegardés seront perdus."
+                confirmLabel="Quitter"
+                onCancel={() => setDialog(null)}
+                onConfirm={() => {
+                    if (dialog?.kind === 'discard') navigateAway(dialog.targetPath);
+                    setDialog(null);
+                }}
+            />
+            <ConfirmDialog
+                visible={dialog?.kind === 'deleteProgram'}
+                title="Supprimer le programme ?"
+                message={`« ${name || 'Ce programme'} » et l'historique de ses séances seront supprimés. Cette action est irréversible.`}
+                confirmLabel="Supprimer"
+                onCancel={() => setDialog(null)}
+                onConfirm={handleDeleteProgram}
+            />
+            <ConfirmDialog
+                visible={dialog?.kind === 'deleteStep'}
+                title="Retirer l'étape ?"
+                message={
+                    dialog?.kind === 'deleteStep'
+                        ? `« ${dialog.step.exerciseName ?? 'Exercice supprimé'} » sera retiré de la séquence.`
+                        : ''
+                }
+                confirmLabel="Retirer"
+                onCancel={() => setDialog(null)}
+                onConfirm={() => dialog?.kind === 'deleteStep' && handleDeleteStep(dialog.step.id)}
+            />
+        </Screen>
     );
 }
 
+// Nom, valeur héros et détail (séries, repos entre séries) d'une étape
+function describeStep(step: StepWithExercise): { name: string; value: string; unit: string; detail?: string } {
+    if (step.stepType !== StepType.EXERCISE) {
+        return { name: 'Pause', value: String(step.durationSeconds ?? '?'), unit: 's' };
+    }
+    const isReps = step.exerciseMetricType === MetricType.REPS;
+    const details: string[] = [];
+    if ((step.sets ?? 1) > 1) details.push(`${step.sets} séries`);
+    if (step.restAfterSetSeconds > 0) details.push(`repos ${formatSeconds(step.restAfterSetSeconds)} entre séries`);
+
+    return {
+        name: step.exerciseName ?? 'Exercice supprimé',
+        value: String((isReps ? step.reps : step.durationSeconds) ?? '?'),
+        unit: isReps ? 'rép.' : 's',
+        detail: details.length > 0 ? details.join(' · ') : undefined,
+    };
+}
+
 const s = StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.background },
-    content: { padding: 16, paddingBottom: 48 },
-    sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.accentPrimary, marginTop: 8, marginBottom: 12 },
-    fieldGroup: { marginBottom: 16 },
-    label: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6 },
-    input: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: colors.textPrimary },
-    inputShort: { width: 100 },
-    emptyHint: { fontSize: 13, color: colors.textSecondary, fontStyle: 'italic', marginBottom: 12 },
-    stepCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 8, padding: 12, marginBottom: 8, borderWidth: 1, borderColor: colors.borderAccent },
-    stepCardDragging: { borderColor: colors.accentPrimary, backgroundColor: colors.surfaceElevated },
-    dragHandle: { paddingVertical: 8, paddingRight: 10, justifyContent: 'center' },
-    dragHandleIcon: { color: colors.textSecondary },
-    stepInfo: { flex: 1 },
-    stepName: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
-    stepDetail: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
-    stepActions: { flexDirection: 'row', gap: 6 },
-    iconBtn: { width: 32, height: 32, borderRadius: 6, backgroundColor: colors.surfaceElevated, justifyContent: 'center', alignItems: 'center' },
-    iconBtnDanger: { borderWidth: 1, borderColor: colors.danger },
-    iconBtnIcon: { color: colors.textPrimary },
-    iconBtnIconDanger: { color: colors.danger },
-    addRow: { flexDirection: 'row', gap: 12, marginTop: 4, marginBottom: 20 },
-    addBtn: { flex: 1, paddingVertical: 11, borderRadius: 8, backgroundColor: colors.accentPrimary, alignItems: 'center' },
-    addBtnSecondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.accentSecondary },
-    addBtnText: { fontSize: 14, fontWeight: '600', color: colors.background },
-    addBtnTextSecondary: { color: colors.accentSecondary },
-    playBtn: { paddingVertical: 12, borderRadius: 8, borderWidth: 1, borderColor: colors.accentSecondary, backgroundColor: colors.surfaceElevated, alignItems: 'center', marginBottom: 12 },
-    playBtnText: { fontSize: 14, fontWeight: '700', color: colors.accentSecondary },
-    footerActions: { flexDirection: 'row', gap: 12 },
-    cancelBtn: { flex: 1, paddingVertical: 14, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceElevated, alignItems: 'center' },
-    cancelBtnText: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-    saveBtn: { flex: 1, paddingVertical: 14, borderRadius: 8, backgroundColor: colors.accentPrimary, alignItems: 'center' },
-    saveBtnDisabled: { opacity: 0.5 },
-    saveBtnText: { fontSize: 15, fontWeight: '700', color: colors.background },
+    nav: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: -10 },
+    nameField: { gap: 6 },
+    nameInput: {
+        ...type.screenTitle,
+        color: colors.text,
+        paddingVertical: 0,
+        paddingBottom: space.sm,
+        borderBottomWidth: 1,
+        borderBottomColor: colors.line,
+    },
+    settings: { paddingVertical: 6, paddingLeft: 18, paddingRight: space.sm },
+    hairline: { height: 1, backgroundColor: colors.hairline },
+    sequence: { gap: 10 },
+    emptyHint: { ...type.meta, color: colors.text2 },
+    stepDragging: { backgroundColor: colors.surface2 },
+    stepGap: { height: space.sm },
+    handle: { width: 32, height: 44, alignItems: 'center', justifyContent: 'center' },
+    addButton: { borderRadius: radius.md },
+    hint: { ...type.caption, color: colors.text2, textAlign: 'center' },
 });

@@ -177,8 +177,8 @@ export function DraggableList<T>({
                         onLayout={(e) => { heights.set(key, e.nativeEvent.layout.height); }}
                         style={{
                             transform: [{ translateY: offsetOf(key) }],
+                            // Pas d'elevation : elle dessine une ombre grise sur Android
                             zIndex: isActive ? 10 : 0,
-                            elevation: isActive ? 10 : 0,
                         }}
                     >
                         {renderItem(item, index, getHandlers(index), isActive)}
