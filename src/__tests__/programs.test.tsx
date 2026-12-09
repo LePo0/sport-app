@@ -45,16 +45,16 @@ beforeEach(() => {
 describe('Liste des programmes', () => {
     it('propose de créer un premier programme quand la liste est vide', async () => {
         givenPrograms([]);
-        const router = renderPrograms();
+        const router = await renderPrograms();
 
         expect(await screen.findByText('Aucun programme')).toBeOnTheScreen();
-        press('Créer un programme');
+        await press('Créer un programme');
         expect(router.getPathname()).toBe('/programs/new');
     });
 
     it('met en avant le programme de la dernière séance', async () => {
         givenPrograms([haut, jambes], { programId: 'p2', date: new Date(2024, 0, 3).getTime(), totalDurationSeconds: 1500 });
-        renderPrograms();
+        await renderPrograms();
 
         expect(await screen.findByText(/^Dernière fois .* · 25 min$/)).toBeOnTheScreen();
         expect(screen.getByRole('button', { name: 'Modifier Jambes' })).toBeOnTheScreen();
@@ -64,7 +64,7 @@ describe('Liste des programmes', () => {
 
     it('met en avant le premier programme sans séance passée', async () => {
         givenPrograms([haut, jambes]);
-        renderPrograms();
+        await renderPrograms();
 
         expect(await screen.findByText('Haut du corps')).toBeOnTheScreen();
         expect(screen.getByText('90 s')).toBeOnTheScreen();
@@ -74,32 +74,32 @@ describe('Liste des programmes', () => {
 
     it('lance la séance du programme mis en avant', async () => {
         givenPrograms([haut, jambes]);
-        const router = renderPrograms();
+        const router = await renderPrograms();
 
-        fireEvent.press(await screen.findByRole('button', { name: 'Lancer la séance' }));
+        await fireEvent.press(await screen.findByRole('button', { name: 'Lancer la séance' }));
         expect(router.getPathname()).toBe('/programs/play/p1');
         expect(screen.getByText('Lecteur')).toBeOnTheScreen();
     });
 
     it('lance ou modifie un autre programme depuis la liste', async () => {
         givenPrograms([haut, jambes]);
-        const router = renderPrograms();
+        const router = await renderPrograms();
 
         // Boutons frères : chacun est trouvable seul par son rôle (pas d'imbrication)
-        fireEvent.press(await screen.findByRole('button', { name: 'Lancer Jambes' }));
+        await fireEvent.press(await screen.findByRole('button', { name: 'Lancer Jambes' }));
         expect(router.getPathname()).toBe('/programs/play/p2');
 
-        router.unmount();
-        const second = renderPrograms();
-        fireEvent.press(await screen.findByRole('button', { name: 'Modifier Jambes' }));
+        await router.unmount();
+        const second = await renderPrograms();
+        await fireEvent.press(await screen.findByRole('button', { name: 'Modifier Jambes' }));
         expect(second.getPathname()).toBe('/programs/p2');
     });
 
     it('ouvre la création depuis le bouton +', async () => {
         givenPrograms([haut]);
-        const router = renderPrograms();
+        const router = await renderPrograms();
 
-        fireEvent.press(await screen.findByRole('button', { name: 'Nouveau programme' }));
+        await fireEvent.press(await screen.findByRole('button', { name: 'Nouveau programme' }));
         expect(router.getPathname()).toBe('/programs/new');
     });
 });

@@ -18,9 +18,6 @@
         "monochromeImage": "./assets/icon.png"
       },
       "predictiveBackGestureEnabled": false,
-      "navigationBar": {
-        "visible": "sticky-immersive"
-      },
       "package": "com.lep0.sportapp"
     },
     "web": {
@@ -40,6 +37,12 @@
       "expo-image",
       "expo-video",
       "expo-audio",
+      [
+        "expo-navigation-bar",
+        {
+          "hidden": true
+        }
+      ],
       [
         "expo-splash-screen",
         {

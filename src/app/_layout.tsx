@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
 import { Tabs } from 'expo-router/js-tabs';
-import { getFocusedRouteNameFromRoute, type ParamListBase, type RouteProp } from 'expo-router/react-navigation';
+import { getFocusedRouteNameFromRoute } from 'expo-router/react-navigation';
 import { useFonts } from 'expo-font';
 import { BarlowCondensed_600SemiBold, BarlowCondensed_700Bold } from '@expo-google-fonts/barlow-condensed';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
@@ -15,12 +15,15 @@ import { Icon } from '../components/ui/Icon';
 import { TabBar } from '../components/ui/TabBar';
 import { colors } from '../theme/colors';
 
+// Onglet initial : Programmes (la route `index`, masquée, redirige vers lui)
+export const unstable_settings = { anchor: 'programs' };
+
 // Garde le splash natif jusqu'au chargement des polices et de la base
 SplashScreen.preventAutoHideAsync();
 
 // Écrans poussés (édition, lecteur) : affichés sans tab bar
 const PUSHED_ROUTES = ['[id]', 'play/[id]'];
-const hideTabBarOnPushed = (route: RouteProp<ParamListBase>) =>
+const hideTabBarOnPushed = (route: Parameters<typeof getFocusedRouteNameFromRoute>[0]) =>
     PUSHED_ROUTES.includes(getFocusedRouteNameFromRoute(route) ?? '') ? { display: 'none' as const } : undefined;
 
 function AppTabs() {

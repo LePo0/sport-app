@@ -28,7 +28,7 @@ const elevations: Exercise = { id: 'e3', name: 'Élévations latérales', metric
 const all = [pompes, gainage, elevations];
 
 /** Simule la base : `emit` rejoue le listener comme après une écriture SQLite. */
-let emit: (exercises: Exercise[]) => void;
+let emit: (exercises: Exercise[]) => Promise<void>;
 
 function givenExercises(exercises: Exercise[]) {
     mockWatch.mockImplementation((callback) => {
@@ -39,7 +39,7 @@ function givenExercises(exercises: Exercise[]) {
 }
 
 async function openExercises() {
-    const router = renderRouter(
+    const router = await renderRouter(
         {
             'exercises/_layout': ExercisesLayout,
             'exercises/index': ExercisesListScreen,
@@ -54,9 +54,9 @@ async function openExercises() {
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
 // Les puces de filtre exposent un état « sélectionné », pas les cartes (dont le texte
 // « Répétitions » correspondrait aussi au nom de la puce)
-const pressChip = (name: string) => {
+const pressChip = async (name: string) => {
     const chip = screen.getAllByRole('button', { name }).find((node) => node.props.accessibilityState?.selected !== undefined);
-    fireEvent.press(chip!);
+    await fireEvent.press(chip!);
 };
 // Carte d'exercice : son libellé commence par le nom (« Pompes, répétitions »)
 const cardButton = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name},`) });
@@ -82,7 +82,7 @@ describe('Exercices', () => {
 
             expect(screen.getByText('Aucun exercice')).toBeOnTheScreen();
             expect(screen.queryByLabelText('Rechercher un exercice')).toBeNull();
-            press('Créer un exercice');
+            await press('Créer un exercice');
             expect(router.getPathname()).toBe('/exercises/new');
         });
     });
@@ -111,7 +111,7 @@ describe('Exercices', () => {
             givenExercises(all);
             const router = await openExercises();
 
-            fireEvent.press(cardButton('Gainage'));
+            await fireEvent.press(cardButton('Gainage'));
             expect(router.getPathname()).toBe('/exercises/e2');
             expect(screen.getByText('Fiche exercice')).toBeOnTheScreen();
         });
@@ -120,7 +120,7 @@ describe('Exercices', () => {
             givenExercises(all);
             const router = await openExercises();
 
-            press('Nouvel exercice');
+            await press('Nouvel exercice');
             expect(router.getPathname()).toBe('/exercises/new');
         });
 
@@ -128,7 +128,7 @@ describe('Exercices', () => {
             givenExercises([pompes]);
             await openExercises();
 
-            emit([pompes, gainage]);
+            await emit([pompes, gainage]);
 
             expect(visibleNames()).toEqual(['Pompes', 'Gainage']);
             expect(screen.getByRole('button', { name: 'Tous · 2' })).toBeOnTheScreen();
@@ -140,10 +140,10 @@ describe('Exercices', () => {
             givenExercises(all);
             await openExercises();
 
-            search('ELEV');
+            await search('ELEV');
             expect(visibleNames()).toEqual(['Élévations latérales']);
 
-            search('latérale');
+            await search('latérale');
             expect(visibleNames()).toEqual(['Élévations latérales']);
         });
 
@@ -151,7 +151,7 @@ describe('Exercices', () => {
             givenExercises(all);
             await openExercises();
 
-            search('  pomp  ');
+            await search('  pomp  ');
             expect(visibleNames()).toEqual(['Pompes']);
         });
 
@@ -159,7 +159,7 @@ describe('Exercices', () => {
             givenExercises(all);
             await openExercises();
 
-            search('burpees');
+            await search('burpees');
             expect(visibleNames()).toEqual([]);
             expect(screen.getByText('Aucun exercice ne correspond.')).toBeOnTheScreen();
         });
@@ -172,15 +172,15 @@ describe('Exercices', () => {
 
             expect(screen.getByRole('button', { name: 'Tous · 3', selected: true })).toBeOnTheScreen();
 
-            pressChip('Durée');
+            await pressChip('Durée');
             expect(visibleNames()).toEqual(['Gainage']);
             expect(screen.getByRole('button', { name: 'Durée', selected: true })).toBeOnTheScreen();
             expect(screen.getByRole('button', { name: 'Tous · 3', selected: false })).toBeOnTheScreen();
 
-            pressChip('Répétitions');
+            await pressChip('Répétitions');
             expect(visibleNames()).toEqual(['Pompes', 'Élévations latérales']);
 
-            pressChip('Tous · 3');
+            await pressChip('Tous · 3');
             expect(visibleNames()).toHaveLength(3);
         });
 
@@ -188,8 +188,8 @@ describe('Exercices', () => {
             givenExercises(all);
             await openExercises();
 
-            pressChip('Répétitions');
-            search('a');
+            await pressChip('Répétitions');
+            await search('a');
 
             // « Gainage » contient un « a » mais n'est pas un exercice à répétitions
             expect(visibleNames()).toEqual(['Élévations latérales']);
@@ -198,7 +198,7 @@ describe('Exercices', () => {
 
     describe('suppression', () => {
         async function longPress(name: string) {
-            fireEvent(cardButton(name), 'longPress');
+            await fireEvent(cardButton(name), 'longPress');
             await act(async () => {});
             expect(screen.getByRole('header', { name: "Supprimer l'exercice ?" })).toBeOnTheScreen();
         }
@@ -211,13 +211,13 @@ describe('Exercices', () => {
             expect(mockUsage).toHaveBeenCalledWith('e2');
             expect(screen.getByText('« Gainage » sera supprimé. Cette action est irréversible.')).toBeOnTheScreen();
 
-            press('Supprimer');
+            await press('Supprimer');
             await act(async () => {});
             expect(mockDelete).toHaveBeenCalledWith('e2');
             expect(screen.queryByRole('header', { name: "Supprimer l'exercice ?" })).toBeNull();
 
             // La liste se rafraîchit via l'écoute de la base
-            emit([pompes, elevations]);
+            await emit([pompes, elevations]);
             expect(visibleNames()).toEqual(['Pompes', 'Élévations latérales']);
         });
 
@@ -226,7 +226,7 @@ describe('Exercices', () => {
             await openExercises();
 
             await longPress('Pompes');
-            press('Supprimer');
+            await press('Supprimer');
             await act(async () => {});
 
             expect(mockDelete).toHaveBeenCalledWith('e1');
@@ -240,7 +240,7 @@ describe('Exercices', () => {
             await openExercises();
 
             await longPress('Gainage');
-            press('Supprimer');
+            await press('Supprimer');
             await act(async () => {});
 
             expect(mockDelete).toHaveBeenCalledWith('e2');
@@ -269,7 +269,7 @@ describe('Exercices', () => {
             await openExercises();
 
             await longPress('Pompes');
-            press('Annuler');
+            await press('Annuler');
 
             expect(mockDelete).not.toHaveBeenCalled();
             expect(mockDeleteFile).not.toHaveBeenCalled();
@@ -283,7 +283,7 @@ describe('Exercices', () => {
             await openExercises();
 
             await longPress('Pompes');
-            press('Supprimer');
+            await press('Supprimer');
             await act(async () => {});
 
             expect(errorSpy).toHaveBeenCalled();

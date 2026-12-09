@@ -3,7 +3,6 @@ import { Alert, Text } from 'react-native';
 import { act, fireEvent, renderRouter, screen, testRouter } from 'expo-router/testing-library';
 import ProgramsLayout from '../app/programs/_layout';
 import ProgramFormScreen from '../app/programs/[id]';
-import { DraggableList } from '../components/ui/DraggableList';
 import { findAllExercises } from '../db/queries/exerciseDao';
 import { createProgram, deleteProgram, getProgramById, updateProgram } from '../db/queries/programDao';
 import { getStepsForProgram, replaceProgramSteps } from '../db/queries/programStepDao';
@@ -11,6 +10,19 @@ import { Exercise } from '../types/exercise';
 import { MetricType } from '../types/enums';
 import { makeStep } from '../test-utils/factories';
 
+// Le glisser-déposer (PanResponder) n'est pas simulable : la vraie liste est rendue,
+// mais on capture son onReorder pour déclencher directement le résultat d'un glisser.
+const mockDraggable: { onReorder?: (from: number, to: number) => void } = {};
+jest.mock('../components/ui/DraggableList', () => {
+    const { createElement } = jest.requireActual('react');
+    const actual = jest.requireActual('../components/ui/DraggableList');
+    return {
+        DraggableList: (props: { onReorder: (from: number, to: number) => void }) => {
+            mockDraggable.onReorder = props.onReorder;
+            return createElement(actual.DraggableList, props);
+        },
+    };
+});
 jest.mock('../db/queries/exerciseDao', () => ({ findAllExercises: jest.fn() }));
 jest.mock('../db/queries/programDao', () => ({
     createProgram: jest.fn(),
@@ -47,7 +59,7 @@ function givenExistingProgram({ rounds = 3, rest = 60 } = {}) {
 
 // L'éditeur est poussé depuis la liste, comme dans l'app
 async function openEditor(id: string) {
-    const router = renderRouter(
+    const router = await renderRouter(
         {
             'programs/_layout': ProgramsLayout,
             'programs/index': () => <Text>Liste des programmes</Text>,
@@ -56,7 +68,7 @@ async function openEditor(id: string) {
         },
         { initialUrl: '/programs' }
     );
-    testRouter.push(`/programs/${id}`);
+    await testRouter.push(`/programs/${id}`);
     await act(async () => {});
     return router;
 }
@@ -67,13 +79,13 @@ const typeName = (text: string) => fireEvent.changeText(screen.getByLabelText('N
 const dialogTitle = (name: string) => screen.queryByRole('header', { name });
 
 /** Ajoute une étape via la fenêtre « Ajouter un exercice ». */
-function addExercise(exerciseName: string, fields: Record<string, string>) {
-    press('+ Exercice');
-    fireEvent.press(screen.getByRole('radio', { name: new RegExp(`^${exerciseName}`) }));
+async function addExercise(exerciseName: string, fields: Record<string, string>) {
+    await press('+ Exercice');
+    await fireEvent.press(screen.getByRole('radio', { name: new RegExp(`^${exerciseName}`) }));
     for (const [label, value] of Object.entries(fields)) {
-        fireEvent.changeText(screen.getByLabelText(label), value);
+        await fireEvent.changeText(screen.getByLabelText(label), value);
     }
-    press('Ajouter');
+    await press('Ajouter');
 }
 
 /** Étapes passées au dernier enregistrement, réduites à l'essentiel. */
@@ -118,8 +130,8 @@ describe('Éditeur de programme', () => {
         it('exige un nom', async () => {
             await openEditor('new');
 
-            typeName('   ');
-            press('Enregistrer');
+            await typeName('   ');
+            await press('Enregistrer');
             await flush();
 
             expect(alertSpy).toHaveBeenCalledWith('Erreur', 'Le nom du programme est obligatoire');
@@ -129,17 +141,17 @@ describe('Éditeur de programme', () => {
         it('crée le programme avec ses réglages et ses étapes', async () => {
             const router = await openEditor('new');
 
-            typeName('  Full body  ');
-            press('Ajouter un tour');
-            press('Ajouter un tour');
-            press('Plus 15 secondes');
-            press('Plus 15 secondes');
+            await typeName('  Full body  ');
+            await press('Ajouter un tour');
+            await press('Ajouter un tour');
+            await press('Plus 15 secondes');
+            await press('Plus 15 secondes');
             expect(screen.getByText('3')).toBeOnTheScreen();
             expect(screen.getByText('30 s')).toBeOnTheScreen();
 
-            addExercise('Pompes', { Séries: '3', Répétitions: '12', 'Repos entre séries (s)': '30', 'Repos après (s)': '60' });
-            addExercise('Gainage', { 'Durée (s)': '45' });
-            press('Enregistrer');
+            await addExercise('Pompes', { Séries: '3', Répétitions: '12', 'Repos entre séries (s)': '30', 'Repos après (s)': '60' });
+            await addExercise('Gainage', { 'Durée (s)': '45' });
+            await press('Enregistrer');
             await flush();
 
             expect(mockCreate).toHaveBeenCalledWith('Full body', 3, 30);
@@ -156,8 +168,8 @@ describe('Éditeur de programme', () => {
             mockCreate.mockRejectedValue(new Error('disque plein'));
             const router = await openEditor('new');
 
-            typeName('Full body');
-            press('Enregistrer');
+            await typeName('Full body');
+            await press('Enregistrer');
             await flush();
 
             expect(alertSpy).toHaveBeenCalledWith('Erreur', 'Impossible de sauvegarder le programme');
@@ -169,24 +181,24 @@ describe('Éditeur de programme', () => {
     describe('fenêtre « Ajouter un exercice »', () => {
         it("n'active « Ajouter » qu'avec un exercice et une valeur", async () => {
             await openEditor('new');
-            press('+ Exercice');
+            await press('+ Exercice');
 
             expect(screen.getByRole('button', { name: 'Ajouter' })).toBeDisabled();
-            fireEvent.press(screen.getByRole('radio', { name: /^Pompes/ }));
+            await fireEvent.press(screen.getByRole('radio', { name: /^Pompes/ }));
             expect(screen.getByRole('radio', { name: /^Pompes/, selected: true })).toBeOnTheScreen();
             expect(screen.getByRole('button', { name: 'Ajouter' })).toBeDisabled();
 
-            fireEvent.changeText(screen.getByLabelText('Répétitions'), '0');
+            await fireEvent.changeText(screen.getByLabelText('Répétitions'), '0');
             expect(screen.getByRole('button', { name: 'Ajouter' })).toBeDisabled();
-            fireEvent.changeText(screen.getByLabelText('Répétitions'), '10');
+            await fireEvent.changeText(screen.getByLabelText('Répétitions'), '10');
             expect(screen.getByRole('button', { name: 'Ajouter' })).toBeEnabled();
         });
 
         it('demande une durée pour un exercice au temps', async () => {
             await openEditor('new');
-            press('+ Exercice');
+            await press('+ Exercice');
 
-            fireEvent.press(screen.getByRole('radio', { name: /^Gainage/ }));
+            await fireEvent.press(screen.getByRole('radio', { name: /^Gainage/ }));
 
             expect(screen.getByLabelText('Durée (s)')).toBeOnTheScreen();
             expect(screen.queryByLabelText('Répétitions')).toBeNull();
@@ -195,16 +207,16 @@ describe('Éditeur de programme', () => {
 
         it("n'ajoute rien si on annule, et repart d'un formulaire vide", async () => {
             await openEditor('new');
-            press('+ Exercice');
-            fireEvent.press(screen.getByRole('radio', { name: /^Pompes/ }));
-            fireEvent.changeText(screen.getByLabelText('Répétitions'), '10');
+            await press('+ Exercice');
+            await fireEvent.press(screen.getByRole('radio', { name: /^Pompes/ }));
+            await fireEvent.changeText(screen.getByLabelText('Répétitions'), '10');
             expect(screen.getByRole('header', { name: 'Ajouter un exercice' })).toBeOnTheScreen();
 
-            press('Annuler');
+            await press('Annuler');
             expect(screen.queryByRole('header', { name: 'Ajouter un exercice' })).toBeNull();
             expect(screen.getByText("Aucune étape pour l'instant : ajoutez un exercice.")).toBeOnTheScreen();
 
-            press('+ Exercice');
+            await press('+ Exercice');
             expect(screen.getByRole('radio', { name: /^Pompes/, selected: false })).toBeOnTheScreen();
             expect(screen.queryByLabelText('Répétitions')).toBeNull();
         });
@@ -213,7 +225,7 @@ describe('Éditeur de programme', () => {
             mockFindAllExercises.mockResolvedValue([]);
             await openEditor('new');
 
-            press('+ Exercice');
+            await press('+ Exercice');
 
             expect(screen.getByText("Aucun exercice : créez-en un dans l'onglet Exercices.")).toBeOnTheScreen();
         });
@@ -239,9 +251,9 @@ describe('Éditeur de programme', () => {
             givenExistingProgram();
             await openEditor('p1');
 
-            fireEvent(screen.getByText('Pompes'), 'longPress');
+            await fireEvent(screen.getByText('Pompes'), 'longPress');
             expect(screen.getByText('« Pompes » sera retiré de la séquence.')).toBeOnTheScreen();
-            press('Retirer');
+            await press('Retirer');
 
             expect(screen.queryByText('Pompes')).toBeNull();
             expect(screen.getByText('01')).toBeOnTheScreen();
@@ -249,7 +261,7 @@ describe('Éditeur de programme', () => {
             // Une seule étape : plus rien à réordonner
             expect(screen.queryByText('Glisser pour réordonner')).toBeNull();
 
-            press('Enregistrer');
+            await press('Enregistrer');
             await flush();
             expect(savedSteps()).toEqual([expect.objectContaining({ exerciseId: 'e2', orderIndex: 0 })]);
         });
@@ -258,8 +270,8 @@ describe('Éditeur de programme', () => {
             givenExistingProgram();
             await openEditor('p1');
 
-            fireEvent(screen.getByText('Pompes'), 'longPress');
-            press('Annuler');
+            await fireEvent(screen.getByText('Pompes'), 'longPress');
+            await press('Annuler');
 
             expect(screen.getByText('Pompes')).toBeOnTheScreen();
             expect(dialogTitle("Retirer l'étape ?")).toBeNull();
@@ -269,15 +281,14 @@ describe('Éditeur de programme', () => {
             givenExistingProgram();
             await openEditor('p1');
 
-            // Le glisser-déposer (PanResponder) n'est pas simulable : on déclenche son résultat
-            act(() => screen.UNSAFE_getByType(DraggableList).props.onReorder(1, 0));
+            await act(() => mockDraggable.onReorder!(1, 0));
 
             const names = screen.getAllByText(/^(Pompes|Gainage)$/).map((node) => node.props.children);
             expect(names).toEqual(['Gainage', 'Pompes']);
             // Gainage n'est plus le dernier : son repos de 1 min 30 s devient visible
             expect(screen.getByText('Repos 1 min 30')).toBeOnTheScreen();
 
-            press('Enregistrer');
+            await press('Enregistrer');
             await flush();
             expect(savedSteps().map(({ exerciseId, orderIndex }) => [exerciseId, orderIndex])).toEqual([
                 ['e2', 0],
@@ -302,10 +313,10 @@ describe('Éditeur de programme', () => {
             givenExistingProgram();
             const router = await openEditor('p1');
 
-            typeName('Haut du corps v2');
-            press('Retirer un tour');
-            press('Moins 15 secondes');
-            press('Enregistrer');
+            await typeName('Haut du corps v2');
+            await press('Retirer un tour');
+            await press('Moins 15 secondes');
+            await press('Enregistrer');
             await flush();
 
             expect(mockUpdate).toHaveBeenCalledWith('p1', 'Haut du corps v2', 2, 45);
@@ -330,11 +341,11 @@ describe('Éditeur de programme', () => {
             givenExistingProgram();
             const router = await openEditor('p1');
 
-            press('Supprimer le programme');
+            await press('Supprimer le programme');
             expect(
                 screen.getByText("« Haut du corps » et l'historique de ses séances seront supprimés. Cette action est irréversible.")
             ).toBeOnTheScreen();
-            press('Supprimer');
+            await press('Supprimer');
             await flush();
 
             expect(mockDelete).toHaveBeenCalledWith('p1');
@@ -345,8 +356,8 @@ describe('Éditeur de programme', () => {
             givenExistingProgram();
             const router = await openEditor('p1');
 
-            press('Supprimer le programme');
-            press('Annuler');
+            await press('Supprimer le programme');
+            await press('Annuler');
 
             expect(mockDelete).not.toHaveBeenCalled();
             expect(router.getPathname()).toBe('/programs/p1');
@@ -358,7 +369,7 @@ describe('Éditeur de programme', () => {
             givenExistingProgram();
             const router = await openEditor('p1');
 
-            press('Retour');
+            await press('Retour');
 
             expect(dialogTitle('Quitter sans enregistrer ?')).toBeNull();
             expect(router.getPathname()).toBe('/programs');
@@ -368,16 +379,16 @@ describe('Éditeur de programme', () => {
             givenExistingProgram();
             const router = await openEditor('p1');
 
-            press('Ajouter un tour');
-            press('Retour');
+            await press('Ajouter un tour');
+            await press('Retour');
             expect(dialogTitle('Quitter sans enregistrer ?')).toBeOnTheScreen();
 
-            press('Annuler');
+            await press('Annuler');
             expect(router.getPathname()).toBe('/programs/p1');
             expect(screen.getByText('4')).toBeOnTheScreen();
 
-            press('Retour');
-            press('Quitter');
+            await press('Retour');
+            await press('Quitter');
             expect(router.getPathname()).toBe('/programs');
             expect(mockUpdate).not.toHaveBeenCalled();
             expect(mockReplaceSteps).not.toHaveBeenCalled();
@@ -387,9 +398,9 @@ describe('Éditeur de programme', () => {
             givenExistingProgram();
             await openEditor('p1');
 
-            fireEvent(screen.getByText('Gainage'), 'longPress');
-            press('Retirer');
-            press('Retour');
+            await fireEvent(screen.getByText('Gainage'), 'longPress');
+            await press('Retirer');
+            await press('Retour');
 
             expect(dialogTitle('Quitter sans enregistrer ?')).toBeOnTheScreen();
         });
@@ -398,9 +409,9 @@ describe('Éditeur de programme', () => {
             givenExistingProgram();
             const router = await openEditor('p1');
 
-            press('Ajouter un tour');
-            press('Retirer un tour');
-            press('Retour');
+            await press('Ajouter un tour');
+            await press('Retirer un tour');
+            await press('Retour');
 
             expect(router.getPathname()).toBe('/programs');
         });
@@ -409,8 +420,8 @@ describe('Éditeur de programme', () => {
             givenExistingProgram();
             const router = await openEditor('p1');
 
-            typeName('Brouillon');
-            testRouter.back();
+            await typeName('Brouillon');
+            await testRouter.back();
 
             expect(router.getPathname()).toBe('/programs/p1');
             expect(dialogTitle('Quitter sans enregistrer ?')).toBeOnTheScreen();
@@ -419,8 +430,8 @@ describe('Éditeur de programme', () => {
         it("n'interrompt pas la sortie après un enregistrement", async () => {
             const router = await openEditor('new');
 
-            typeName('Full body');
-            press('Enregistrer');
+            await typeName('Full body');
+            await press('Enregistrer');
             await flush();
 
             expect(dialogTitle('Quitter sans enregistrer ?')).toBeNull();

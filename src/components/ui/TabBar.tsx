@@ -16,7 +16,7 @@ const isHidden = (style: unknown) =>
  * + barre lumineuse 28×3 au-dessus de l'icône.
  * Un écran la masque via `tabBarStyle: { display: 'none' }`.
  */
-export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
     const insets = useSafeAreaInsets();
     const focusedOptions = descriptors[state.routes[state.index].key].options;
     if (isHidden(focusedOptions.tabBarStyle)) return null;
@@ -32,9 +32,9 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
                 const label = options.title ?? route.name;
 
                 const onPress = () => {
-                    const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+                    const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
                     if (!focused && !event.defaultPrevented) {
-                        navigation.navigate(route.name, route.params);
+                        navigateToTab(route.key);
                     }
                 };
 

@@ -62,7 +62,7 @@ function given({ detail = session as Detail | null, steps = played, current = []
 
 // Le détail est poussé depuis la liste des séances, comme dans l'app
 async function openDetail() {
-    const router = renderRouter(
+    const router = await renderRouter(
         {
             'sessions/_layout': SessionsLayout,
             'sessions/index': () => <Text>Calendrier</Text>,
@@ -70,7 +70,7 @@ async function openDetail() {
         },
         { initialUrl: '/sessions' }
     );
-    testRouter.push('/sessions/s1');
+    await testRouter.push('/sessions/s1');
     await act(async () => {});
     return router;
 }
@@ -101,7 +101,7 @@ describe('Détail de séance', () => {
             given();
             const router = await openDetail();
 
-            fireEvent.press(screen.getByRole('button', { name: 'Retour' }));
+            await fireEvent.press(screen.getByRole('button', { name: 'Retour' }));
             expect(router.getPathname()).toBe('/sessions');
         });
     });

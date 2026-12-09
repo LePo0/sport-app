@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, TextInput, StyleSheet, Alert } from 'react-native';
-import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import { colors } from '../../theme/colors';
 import { type } from '../../theme/typography';
 import { radius, space } from '../../theme/layout';
@@ -38,7 +38,6 @@ type Dialog =
 export default function ProgramFormScreen() {
     const { id } = useLocalSearchParams<{ id?: string }>();
     const router = useRouter();
-    const navigation = useNavigation<any>();
     const isEditMode = !!id && id !== 'new';
     const isInternalNavigationRef = useRef(false);
 
@@ -120,6 +119,7 @@ export default function ProgramFormScreen() {
 
     const navigateAway = (targetPath: string) => {
         isInternalNavigationRef.current = true;
+        disablePrevention();
         router.replace(targetPath);
     };
 
@@ -224,15 +224,13 @@ export default function ProgramFormScreen() {
         setDialog({ kind: 'discard', targetPath });
     };
 
-    // Retour système (bouton Android, geste) : même garde que le bouton Retour.
-    // Pas de garde sur les onglets : la barre d'onglets est masquée dans l'éditeur.
-    useEffect(() => {
-        return navigation.addListener('beforeRemove', (event: any) => {
-            if (isInternalNavigationRef.current || isSaving) return;
-            event.preventDefault();
-            handleCancel('/programs');
-        });
-    }, [navigation, isSaving, hasUnsavedChanges, name, rounds, restBetweenRounds, steps, initialName, initialRounds, initialRestBetweenRounds, initialSteps]);
+    // Retour système (bouton Android, geste) : même dialogue que le bouton Retour
+    // s'il y a des modifications non enregistrées. Pas de garde sur les onglets :
+    // la barre d'onglets est masquée dans l'éditeur.
+    const disablePrevention = usePreventRemove(
+        hasUnsavedChanges && !isSaving && !isInternalNavigationRef.current,
+        () => handleCancel('/programs'),
+    );
 
     const roundsValue = parseInt(rounds) || ROUNDS_MIN;
     const restValue = parseInt(restBetweenRounds) || 0;

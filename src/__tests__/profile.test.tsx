@@ -28,7 +28,7 @@ function givenData(heightCm: number | null, entries: WeightEntry[]) {
 }
 
 async function renderProfile() {
-    renderRouter({ profile: ProfileScreen }, { initialUrl: '/profile' });
+    await renderRouter({ profile: ProfileScreen }, { initialUrl: '/profile' });
     await screen.findByText('Taille');
 }
 
@@ -82,10 +82,10 @@ describe('Profil', () => {
 
     describe('taille', () => {
         async function editHeight(value: string) {
-            press('Renseigner la taille');
+            await press('Renseigner la taille');
             const input = screen.getByLabelText('Taille en centimètres');
-            fireEvent.changeText(input, value);
-            fireEvent(input, 'blur');
+            await fireEvent.changeText(input, value);
+            await fireEvent(input, 'blur');
             await flush();
         }
 
@@ -105,10 +105,10 @@ describe('Profil', () => {
             givenData(180, []);
             await renderProfile();
 
-            press('Taille 180 cm, modifier');
+            await press('Taille 180 cm, modifier');
             const input = screen.getByLabelText('Taille en centimètres');
             expect(input).toHaveDisplayValue('180');
-            fireEvent(input, 'blur');
+            await fireEvent(input, 'blur');
             await flush();
 
             expect(mockUpsertProfile).not.toHaveBeenCalled();
@@ -142,8 +142,8 @@ describe('Profil', () => {
             await renderProfile();
             mockGetEntries.mockResolvedValue([latest]);
 
-            fireEvent.changeText(screen.getByLabelText('Nouveau poids en kg'), '64,5');
-            press('Ajouter');
+            await fireEvent.changeText(screen.getByLabelText('Nouveau poids en kg'), '64,5');
+            await press('Ajouter');
             await flush();
 
             expect(mockAddEntry).toHaveBeenCalledWith(expect.any(Date), 64.5);
@@ -157,8 +157,8 @@ describe('Profil', () => {
             await renderProfile();
 
             const input = screen.getByLabelText('Nouveau poids en kg');
-            fireEvent.changeText(input, '70');
-            fireEvent(input, 'submitEditing');
+            await fireEvent.changeText(input, '70');
+            await fireEvent(input, 'submitEditing');
             await flush();
 
             expect(mockAddEntry).toHaveBeenCalledWith(expect.any(Date), 70);
@@ -168,8 +168,8 @@ describe('Profil', () => {
             givenData(180, []);
             await renderProfile();
 
-            fireEvent.changeText(screen.getByLabelText('Nouveau poids en kg'), value);
-            press('Ajouter');
+            await fireEvent.changeText(screen.getByLabelText('Nouveau poids en kg'), value);
+            await press('Ajouter');
             await flush();
 
             expect(mockAddEntry).not.toHaveBeenCalled();
@@ -190,7 +190,7 @@ describe('Profil', () => {
         async function longPressPrevious() {
             givenData(180, [latest, previous]);
             await renderProfile();
-            fireEvent(screen.getByText('3 janvier'), 'longPress');
+            await fireEvent(screen.getByText('3 janvier'), 'longPress');
             expect(screen.getByRole('header', { name: 'Supprimer la pesée ?' })).toBeOnTheScreen();
         }
 
@@ -199,7 +199,7 @@ describe('Profil', () => {
             expect(screen.getByText('La pesée du 3 janvier (76,4 kg) sera supprimée.')).toBeOnTheScreen();
 
             mockGetEntries.mockResolvedValue([latest]);
-            press('Supprimer');
+            await press('Supprimer');
             await flush();
 
             expect(mockDeleteEntry).toHaveBeenCalledWith('w1');
@@ -209,7 +209,7 @@ describe('Profil', () => {
 
         it('ne supprime rien si on annule', async () => {
             await longPressPrevious();
-            press('Annuler');
+            await press('Annuler');
 
             expect(mockDeleteEntry).not.toHaveBeenCalled();
             expect(screen.queryByRole('header', { name: 'Supprimer la pesée ?' })).toBeNull();
@@ -222,8 +222,8 @@ describe('Profil', () => {
         await renderProfile();
         mockAddEntry.mockRejectedValue(new Error('disque plein'));
 
-        fireEvent.changeText(screen.getByLabelText('Nouveau poids en kg'), '70');
-        press('Ajouter');
+        await fireEvent.changeText(screen.getByLabelText('Nouveau poids en kg'), '70');
+        await press('Ajouter');
         await flush();
 
         expect(alertSpy).toHaveBeenCalledWith('Erreur', "Impossible d'ajouter l'entrée de poids");

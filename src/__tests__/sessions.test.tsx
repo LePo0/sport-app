@@ -70,7 +70,7 @@ const flush = () => act(async () => {});
 
 // Attend la fin du chargement (stats, calendrier, séances du jour sélectionné)
 async function openSessions() {
-    const router = renderSessions();
+    const router = await renderSessions();
     await screen.findByText('ce mois-ci');
     await flush();
     return router;
@@ -116,15 +116,15 @@ describe('Séances', () => {
             givenSessions();
             await openSessions();
 
-            press('Mois suivant');
+            await press('Mois suivant');
             expect(screen.getByRole('header', { name: 'Février 2024' })).toBeOnTheScreen();
             expect(screen.queryByRole('button', { name: '10, séance' })).toBeNull();
 
-            press('Mois précédent');
-            press('Mois précédent');
+            await press('Mois précédent');
+            await press('Mois précédent');
             expect(screen.getByRole('header', { name: 'Décembre 2023' })).toBeOnTheScreen();
 
-            press('Mois suivant');
+            await press('Mois suivant');
             expect(screen.getByRole('button', { name: '10, séance' })).toBeOnTheScreen();
         });
 
@@ -142,7 +142,7 @@ describe('Séances', () => {
             givenSessions();
             await openSessions();
 
-            pressDay('3, séance');
+            await pressDay('3, séance');
             await flush();
 
             expect(mockGetSessionsForDate).toHaveBeenLastCalledWith('2024-01-03');
@@ -155,7 +155,7 @@ describe('Séances', () => {
             givenSessions();
             await openSessions();
 
-            pressDay('15');
+            await pressDay('15');
             await flush();
 
             expect(screen.getByText('lundi 15 janvier')).toBeOnTheScreen();
@@ -185,7 +185,7 @@ describe('Séances', () => {
             givenSessions();
             const router = await openSessions();
 
-            fireEvent.press(screen.getByRole('button', { name: 'Haut du corps, 30:37' }));
+            await fireEvent.press(screen.getByRole('button', { name: 'Haut du corps, 30:37' }));
 
             expect(router.getPathname()).toBe('/sessions/s1');
             expect(screen.getByText('Détail de séance')).toBeOnTheScreen();
@@ -195,15 +195,15 @@ describe('Séances', () => {
             givenSessions();
             const router = await openSessions();
 
-            pressDay('3, séance');
+            await pressDay('3, séance');
             await flush();
-            fireEvent.press(screen.getByRole('button', { name: 'Jambes, 10:00' }));
+            await fireEvent.press(screen.getByRole('button', { name: 'Jambes, 10:00' }));
             expect(router.getPathname()).toBe('/sessions/s2');
 
             // Une séance a pu être enregistrée entre-temps : les stats sont relues
             jest.clearAllMocks();
             mockGetMonthStats.mockResolvedValue({ count: 3, totalSeconds: 3037 });
-            testRouter.back('/sessions');
+            await testRouter.back('/sessions');
             await flush();
 
             expect(mockGetDates).toHaveBeenCalledTimes(1);

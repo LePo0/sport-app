@@ -42,8 +42,8 @@ function renderPlayer() {
 }
 
 async function openPlayer() {
-    const router = renderPlayer();
-    testRouter.push('/programs/play/p1');
+    const router = await renderPlayer();
+    await testRouter.push('/programs/play/p1');
     await screen.findByText('Haut du corps · Tour 1/1', { exact: false });
     return router;
 }
@@ -73,16 +73,16 @@ describe('Lecteur de séance', () => {
         givenProgram([makeStep({ exerciseName: 'Pompes', sets: 2, restAfterSetSeconds: 20 })]);
         await openPlayer();
 
-        press('Suivant');
+        await press('Suivant');
         expect(screen.getByLabelText('Repos, 20 secondes restantes')).toBeOnTheScreen();
-        act(() => jest.advanceTimersByTime(5000));
+        await act(() => jest.advanceTimersByTime(5000));
         expect(screen.getByLabelText('Repos, 15 secondes restantes')).toBeOnTheScreen();
 
-        press('Passer le repos');
+        await press('Passer le repos');
         expect(screen.getByLabelText('Placement, 10 secondes restantes')).toBeOnTheScreen();
 
         // Le placement se termine seul au bout de 10 s
-        act(() => jest.advanceTimersByTime(10000));
+        await act(() => jest.advanceTimersByTime(10000));
         expect(screen.getByText('répétitions · série 2 sur 2')).toBeOnTheScreen();
     });
 
@@ -90,7 +90,7 @@ describe('Lecteur de séance', () => {
         givenProgram([makeStep({ exerciseName: 'Gainage', exerciseMetricType: MetricType.TIME, reps: null, durationSeconds: 45 })]);
         await openPlayer();
         expect(screen.getByText('0:45')).toBeOnTheScreen();
-        act(() => jest.advanceTimersByTime(3000));
+        await act(() => jest.advanceTimersByTime(3000));
         expect(screen.getByText('0:42')).toBeOnTheScreen();
     });
 
@@ -98,8 +98,8 @@ describe('Lecteur de séance', () => {
         async function finishSession() {
             givenProgram([makeStep({ exerciseName: 'Pompes', reps: 12 })]);
             const router = await openPlayer();
-            act(() => jest.advanceTimersByTime(90_000));
-            press('Suivant');
+            await act(() => jest.advanceTimersByTime(90_000));
+            await press('Suivant');
             return router;
         }
 
@@ -108,7 +108,7 @@ describe('Lecteur de séance', () => {
             expect(screen.getByText('exercices joués')).toBeOnTheScreen();
             expect(screen.getByText('1:30')).toBeOnTheScreen(); // chrono global révélé à la fin
 
-            press('Enregistrer la séance');
+            await press('Enregistrer la séance');
             await act(async () => {});
 
             expect(mockCreateSession).toHaveBeenCalledTimes(1);
@@ -126,12 +126,12 @@ describe('Lecteur de séance', () => {
 
         it('ajoute un tour bonus et le compte dans les tours enregistrés', async () => {
             await finishSession();
-            press('Faire un tour bonus');
+            await press('Faire un tour bonus');
             expect(screen.getByText('Haut du corps · Tour 2/2')).toBeOnTheScreen();
             expect(screen.getByText('Pompes')).toBeOnTheScreen();
 
-            press('Suivant');
-            press('Enregistrer la séance');
+            await press('Suivant');
+            await press('Enregistrer la séance');
             await act(async () => {});
             expect(mockCreateSession.mock.calls[0][4]).toBe(2);
         });
@@ -142,9 +142,9 @@ describe('Lecteur de séance', () => {
             givenProgram([makeStep({ exerciseName: 'Pompes' })]);
             const router = await openPlayer();
 
-            press('Quitter la séance');
+            await press('Quitter la séance');
             expect(screen.getByRole('header', { name: 'Quitter la séance ?' })).toBeOnTheScreen();
-            press('Annuler');
+            await press('Annuler');
 
             expect(screen.queryByRole('header', { name: 'Quitter la séance ?' })).toBeNull();
             expect(router.getPathname()).toBe('/programs/play/p1');
@@ -154,8 +154,8 @@ describe('Lecteur de séance', () => {
             givenProgram([makeStep({ exerciseName: 'Pompes' })]);
             const router = await openPlayer();
 
-            press('Quitter la séance');
-            press('Quitter');
+            await press('Quitter la séance');
+            await press('Quitter');
 
             expect(router.getPathname()).toBe('/programs');
             expect(mockCreateSession).not.toHaveBeenCalled();
@@ -169,7 +169,7 @@ describe('Lecteur de séance', () => {
             const call = addListener.mock.calls.findLast(([event]) => event === 'hardwareBackPress');
             expect(call).toBeDefined();
             let consumed: boolean | null | undefined;
-            act(() => {
+            await act(() => {
                 consumed = call![1]({ type: 'hardwareBackPress', timeStamp: Date.now() });
             });
 
@@ -181,8 +181,8 @@ describe('Lecteur de séance', () => {
 
     it('signale un programme sans étape', async () => {
         givenProgram([]);
-        renderPlayer();
-        testRouter.push('/programs/play/p1');
+        await renderPlayer();
+        await testRouter.push('/programs/play/p1');
         expect(await screen.findByText('Ce programme ne contient aucune étape.')).toBeOnTheScreen();
     });
 });

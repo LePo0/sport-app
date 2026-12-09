@@ -1,5 +1,6 @@
 import React from 'react';
 import { Alert, Text } from 'react-native';
+import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, testRouter } from 'expo-router/testing-library';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -48,7 +49,7 @@ const pompes: Exercise = {
 
 // L'éditeur est poussé depuis la liste, comme dans l'app
 async function openEditor(id: string) {
-    const router = renderRouter(
+    const result = await renderRouter(
         {
             'exercises/_layout': ExercisesLayout,
             'exercises/index': () => <Text>Liste des exercices</Text>,
@@ -56,9 +57,11 @@ async function openEditor(id: string) {
         },
         { initialUrl: '/exercises' }
     );
-    testRouter.push(`/exercises/${id}`);
+    // Pas testRouter.push : son assertion de chemin s'exécute après le chargement,
+    // or un exercice introuvable a déjà fait revenir à la liste
+    await act(() => router.push(`/exercises/${id}`));
     await act(async () => {});
-    return router;
+    return result;
 }
 
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
@@ -104,10 +107,10 @@ describe("Édition d'exercice", () => {
         it('crée un exercice au temps puis revient à la liste', async () => {
             const router = await openEditor('new');
 
-            typeName('Gainage');
-            press('Durée');
+            await typeName('Gainage');
+            await press('Durée');
             expect(screen.getByText('Mesuré en secondes.')).toBeOnTheScreen();
-            press('Créer');
+            await press('Créer');
             await flush();
 
             expect(mockInsert).toHaveBeenCalledWith(
@@ -121,8 +124,8 @@ describe("Édition d'exercice", () => {
         it.each(['', '   '])('exige un nom (%j)', async (name) => {
             const router = await openEditor('new');
 
-            typeName(name);
-            press('Créer');
+            await typeName(name);
+            await press('Créer');
             await flush();
 
             expect(alertSpy).toHaveBeenCalledWith('Erreur', "Le nom de l'exercice est obligatoire");
@@ -135,8 +138,8 @@ describe("Édition d'exercice", () => {
             mockInsert.mockRejectedValue(new Error('disque plein'));
             const router = await openEditor('new');
 
-            typeName('Gainage');
-            press('Créer');
+            await typeName('Gainage');
+            await press('Créer');
             await flush();
 
             expect(alertSpy).toHaveBeenCalledWith('Erreur', "Impossible de sauvegarder l'exercice");
@@ -162,8 +165,8 @@ describe("Édition d'exercice", () => {
             mockFind.mockResolvedValue(pompes);
             const router = await openEditor('e1');
 
-            typeName('Pompes diamant');
-            press('Enregistrer');
+            await typeName('Pompes diamant');
+            await press('Enregistrer');
             await flush();
 
             expect(mockUpdate).toHaveBeenCalledWith('e1', {
@@ -184,8 +187,8 @@ describe("Édition d'exercice", () => {
             ]);
             const router = await openEditor('e1');
 
-            press('Durée');
-            press('Enregistrer');
+            await press('Durée');
+            await press('Enregistrer');
             await flush();
 
             expect(mockUsage).toHaveBeenCalledWith('e1');
@@ -201,8 +204,8 @@ describe("Édition d'exercice", () => {
             mockFind.mockResolvedValue(pompes);
             await openEditor('e1');
 
-            press('Durée');
-            press('Enregistrer');
+            await press('Durée');
+            await press('Enregistrer');
             await flush();
 
             expect(mockUpdate).toHaveBeenCalledWith('e1', expect.objectContaining({ metricType: MetricType.TIME }));
@@ -212,7 +215,7 @@ describe("Édition d'exercice", () => {
             mockFind.mockResolvedValue(pompes);
             await openEditor('e1');
 
-            press('Enregistrer');
+            await press('Enregistrer');
             await flush();
 
             expect(mockUsage).not.toHaveBeenCalled();
@@ -230,11 +233,11 @@ describe("Édition d'exercice", () => {
 
     describe('média', () => {
         const pick = async (label = 'Choisir un média') => {
-            press(label);
+            await press(label);
             await flush();
         };
         const save = async (label: string) => {
-            press(label);
+            await press(label);
             await flush();
         };
         /** Chemin de la dernière copie faite dans le dossier des médias. */
@@ -287,7 +290,7 @@ describe("Édition d'exercice", () => {
             expect(screen.getByRole('button', { name: 'Remplacer' })).toBeOnTheScreen();
             expect(screen.getByRole('button', { name: 'Retirer' })).toBeOnTheScreen();
 
-            typeName('Burpees');
+            await typeName('Burpees');
             await save('Créer');
 
             const [data, id] = mockInsert.mock.calls[0];
@@ -333,7 +336,7 @@ describe("Édition d'exercice", () => {
 
                 await pick('Remplacer');
                 const copied = lastCopyPath();
-                press('Retour');
+                await press('Retour');
                 await flush();
 
                 expect(router.getPathname()).toBe('/exercises');
@@ -345,12 +348,12 @@ describe("Édition d'exercice", () => {
             it("conserve le média enregistré si on le retire puis quitte sans enregistrer", async () => {
                 await openEditor('e1');
 
-                press('Retirer');
+                await press('Retirer');
                 await flush();
                 expect(screen.getByRole('button', { name: 'Choisir un média' })).toBeOnTheScreen();
                 expect(deletedPaths()).toEqual([]);
 
-                press('Retour');
+                await press('Retour');
                 await flush();
                 expect(deletedPaths()).toEqual([]);
             });
@@ -358,7 +361,7 @@ describe("Édition d'exercice", () => {
             it("supprime le fichier quand le retrait est enregistré", async () => {
                 await openEditor('e1');
 
-                press('Retirer');
+                await press('Retirer');
                 await flush();
                 await save('Enregistrer');
 
@@ -400,7 +403,7 @@ describe("Édition d'exercice", () => {
 
             await pick();
             const copied = lastCopyPath();
-            press('Retour');
+            await press('Retour');
             await flush();
 
             expect(mockInsert).not.toHaveBeenCalled();
@@ -425,7 +428,7 @@ describe("Édition d'exercice", () => {
     it('revient à la liste avec le bouton retour', async () => {
         const router = await openEditor('new');
 
-        press('Retour');
+        await press('Retour');
         expect(router.getPathname()).toBe('/exercises');
     });
 });

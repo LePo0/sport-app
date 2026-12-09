@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import { act, fireEvent, renderRouter, screen, testRouter } from 'expo-router/testing-library';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
-import RootLayout from '../app/_layout';
+import RootLayout, { unstable_settings } from '../app/_layout';
 import Index from '../app/index';
 import ProgramsLayout from '../app/programs/_layout';
 import ExercisesLayout from '../app/exercises/_layout';
@@ -47,7 +47,7 @@ const placeholder = (label: string) => () => <Text>{label}</Text>;
 function renderApp(initialUrl = '/', extraRoutes: Record<string, () => React.ReactElement> = {}) {
     return renderRouter(
         {
-            _layout: RootLayout,
+            _layout: { default: RootLayout, unstable_settings },
             index: Index,
             'exercises/_layout': ExercisesLayout,
             'exercises/index': placeholder('Écran exercices'),
@@ -85,35 +85,35 @@ describe('Mise en page racine', () => {
         it.each([
             ['les polices ne sont pas chargées', { fonts: [false, null] as [boolean, Error | null] }],
             ["la base n'est pas migrée", { migrations: MIGRATIONS.pending }],
-        ])("n'affiche rien tant que %s", (_, state) => {
+        ])("n'affiche rien tant que %s", async (_, state) => {
             given(state);
-            renderApp();
+            await renderApp();
 
             expect(screen.queryByText('Écran programmes')).toBeNull();
             expect(visibleTabs()).toHaveLength(0);
             expect(mockHide).not.toHaveBeenCalled();
         });
 
-        it("masque l'écran de démarrage et ouvre l'onglet Programmes", () => {
+        it("masque l'écran de démarrage et ouvre l'onglet Programmes", async () => {
             given();
-            const router = renderApp();
+            const router = await renderApp();
 
             expect(mockHide).toHaveBeenCalled();
             expect(router.getPathname()).toBe('/programs');
             expect(screen.getByText('Écran programmes')).toBeOnTheScreen();
         });
 
-        it('démarre quand même si une police ne se charge pas', () => {
+        it('démarre quand même si une police ne se charge pas', async () => {
             given({ fonts: [false, new Error('police introuvable')] });
-            renderApp();
+            await renderApp();
 
             expect(mockHide).toHaveBeenCalled();
             expect(screen.getByText('Écran programmes')).toBeOnTheScreen();
         });
 
-        it("affiche l'erreur si les migrations échouent", () => {
+        it("affiche l'erreur si les migrations échouent", async () => {
             given({ migrations: MIGRATIONS.failed });
-            renderApp();
+            await renderApp();
 
             expect(mockHide).toHaveBeenCalled();
             expect(screen.getByText("Erreur d'initialisation")).toBeOnTheScreen();
@@ -130,7 +130,7 @@ describe('Mise en page racine', () => {
             ];
             mockFindAllExercises.mockResolvedValue(exercises);
             given();
-            renderApp();
+            await renderApp();
 
             expect(mockCleanup).toHaveBeenCalledTimes(1);
             const getReferencedPaths = mockCleanup.mock.calls[0][0];
@@ -140,9 +140,9 @@ describe('Mise en page racine', () => {
         it.each([
             ['tant que la base migre', MIGRATIONS.pending],
             ['si les migrations ont échoué', MIGRATIONS.failed],
-        ])('ne se lance pas %s', (_, migrations) => {
+        ])('ne se lance pas %s', async (_, migrations) => {
             given({ migrations });
-            renderApp();
+            await renderApp();
 
             expect(mockCleanup).not.toHaveBeenCalled();
         });
@@ -151,7 +151,7 @@ describe('Mise en page racine', () => {
             const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
             mockCleanup.mockRejectedValue(new Error('disque illisible'));
             given();
-            renderApp();
+            await renderApp();
             await act(async () => {});
 
             expect(errorSpy).toHaveBeenCalled();
@@ -161,26 +161,26 @@ describe('Mise en page racine', () => {
     });
 
     describe("barre d'onglets", () => {
-        it('affiche les quatre onglets, sans la redirection racine', () => {
+        it('affiche les quatre onglets, sans la redirection racine', async () => {
             given();
-            renderApp();
+            await renderApp();
 
             const names = screen.getAllByRole('tab').map((node) => node.props.accessibilityLabel);
             expect(names).toEqual(['Exercices', 'Programmes', 'Séances', 'Profil']);
             expect(tab('Programmes', true)).toBeOnTheScreen();
         });
 
-        it("change d'onglet", () => {
+        it("change d'onglet", async () => {
             given();
-            const router = renderApp();
+            const router = await renderApp();
 
-            fireEvent.press(tab('Séances'));
+            await fireEvent.press(tab('Séances'));
             expect(router.getPathname()).toBe('/sessions');
             expect(screen.getByText('Écran séances')).toBeOnTheScreen();
             expect(tab('Séances', true)).toBeOnTheScreen();
             expect(tab('Programmes', false)).toBeOnTheScreen();
 
-            fireEvent.press(tab('Profil'));
+            await fireEvent.press(tab('Profil'));
             expect(router.getPathname()).toBe('/profile');
         });
 
@@ -189,35 +189,35 @@ describe('Mise en page racine', () => {
             ['le lecteur de séance', '/programs/play/p1'],
             ["la fiche d'exercice", '/exercises/e1'],
             ['le détail de séance', '/sessions/s1'],
-        ])('est masquée sur %s', (_, path) => {
+        ])('est masquée sur %s', async (_, path) => {
             given();
-            renderApp();
+            await renderApp();
 
             expect(visibleTabs()).toHaveLength(4);
-            testRouter.push(path);
+            await testRouter.push(path);
 
             expect(visibleTabs()).toHaveLength(0);
         });
 
-        it('réapparaît en revenant à la liste', () => {
+        it('réapparaît en revenant à la liste', async () => {
             given();
-            renderApp();
+            await renderApp();
 
-            testRouter.push('/programs/p1');
+            await testRouter.push('/programs/p1');
             expect(visibleTabs()).toHaveLength(0);
-            testRouter.back('/programs');
+            await testRouter.back('/programs');
 
             expect(visibleTabs()).toHaveLength(4);
         });
     });
 
-    it('affiche un message au lieu de planter sur une erreur de rendu', () => {
+    it('affiche un message au lieu de planter sur une erreur de rendu', async () => {
         const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
         given();
         const Broken = () => {
             throw new Error('rendu impossible');
         };
-        renderApp('/profile', { profile: Broken });
+        await renderApp('/profile', { profile: Broken });
 
         expect(screen.getByText('Une erreur est survenue')).toBeOnTheScreen();
         expect(screen.getByText('rendu impossible')).toBeOnTheScreen();
