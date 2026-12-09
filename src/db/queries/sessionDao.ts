@@ -1,4 +1,4 @@
-import { asc, eq, sql } from 'drizzle-orm';
+import { asc, desc, eq, sql } from 'drizzle-orm';
 import { db, sqliteDatabase } from '../client';
 import { programs, sessionSteps, sessions } from '../schema';
 import { StepType } from '../../types/enums';
@@ -89,6 +89,17 @@ export async function getSessionSteps(sessionId: string): Promise<SessionStep[]>
         .all();
 
     return rows as SessionStep[];
+}
+
+// Dernière séance jouée (carte « Reprendre » de l'écran Programmes)
+export async function getLastSession(): Promise<{ programId: string; date: number; totalDurationSeconds: number } | null> {
+    const row = await db
+        .select({ programId: sessions.programId, date: sessions.date, totalDurationSeconds: sessions.totalDurationSeconds })
+        .from(sessions)
+        .orderBy(desc(sessions.date))
+        .limit(1)
+        .get();
+    return row ?? null;
 }
 
 export async function getSessionDates(): Promise<string[]> {

@@ -1,119 +1,180 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
-import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { colors } from '../../theme/colors';
-import { deleteProgram, watchPrograms } from '../../db/queries/programDao';
-import { GlowRing } from '../../components/ui/GlowRing';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { ActionIconButton } from '../../components/ui/ActionIconButton';
-import { ListCard } from '../../components/ui/ListCard';
+import { type } from '../../theme/typography';
+import { radius, space } from '../../theme/layout';
+import { ProgramSummary, watchProgramSummaries } from '../../db/queries/programDao';
+import { getLastSession } from '../../db/queries/sessionDao';
+import { formatDurationShort } from '../../services/format';
+import { Screen } from '../../components/ui/Screen';
+import { ScreenTitle } from '../../components/ui/ScreenTitle';
+import { SectionLabel } from '../../components/ui/SectionLabel';
+import { Surface } from '../../components/ui/Surface';
+import { IconButton } from '../../components/ui/IconButton';
+import { PrimaryButton } from '../../components/ui/PrimaryButton';
+import { Stat } from '../../components/ui/Stat';
 
-interface ProgramListItem {
-    id: string;
-    name: string;
-    rounds: number;
-    createdAt: number;
+type LastSession = Awaited<ReturnType<typeof getLastSession>>;
+
+const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
+
+function formatLastTime(session: NonNullable<LastSession>): string {
+    const day = new Date(session.date).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long' });
+    return `Dernière fois ${day} · ${formatDurationShort(session.totalDurationSeconds)}`;
 }
 
 export default function ProgramsListScreen() {
     const router = useRouter();
-    const insets = useSafeAreaInsets();
-    const [programs, setPrograms] = useState<ProgramListItem[]>([]);
+    const [programs, setPrograms] = useState<ProgramSummary[]>([]);
+    const [lastSession, setLastSession] = useState<LastSession>(null);
     const [isLoading, setIsLoading] = useState(true);
-    const [deleteTarget, setDeleteTarget] = useState<ProgramListItem | null>(null);
 
     useEffect(() => {
-        const cleanup = watchPrograms((data) => {
+        return watchProgramSummaries((data) => {
             setPrograms(data);
             setIsLoading(false);
         });
-
-        return cleanup;
     }, []);
 
-    const handleConfirmDelete = async () => {
-        if (!deleteTarget) return;
-        try {
-            await deleteProgram(deleteTarget.id);
-        } finally {
-            setDeleteTarget(null);
-        }
-    };
+    // Une séance a pu être enregistrée depuis le lecteur : on relit au retour sur l'écran
+    useFocusEffect(
+        useCallback(() => {
+            getLastSession().then(setLastSession).catch(console.error);
+        }, [])
+    );
+
+    const openEditor = (id: string) => router.push(`/programs/${id}`);
+    const play = (id: string) => router.push(`/programs/play/${id}`);
+
+    const header = (
+        <ScreenTitle
+            title="Programmes"
+            action={
+                <IconButton icon="plus" onPress={() => router.push('/programs/new')} accessibilityLabel="Nouveau programme" />
+            }
+        />
+    );
 
     if (isLoading) {
         return (
-            <View style={s.centerContainer}>
-                <ActivityIndicator size="large" color={colors.accentPrimary} />
-                <Text style={s.loadingText}>Chargement des programmes...</Text>
-            </View>
+            <Screen>
+                {header}
+                <ActivityIndicator color={colors.accent} style={s.loader} />
+            </Screen>
         );
     }
 
     if (programs.length === 0) {
         return (
-            <View style={s.centerContainer}>
-                <Text style={s.emptyText}>Aucun programme</Text>
-                <Text style={s.emptySubText}>Créez votre premier programme.</Text>
-                <TouchableOpacity style={s.createButton} onPress={() => router.push('/programs/new')}>
-                    <Text style={s.createButtonText}>+ Créer un programme</Text>
-                </TouchableOpacity>
-            </View>
+            <Screen>
+                {header}
+                <View style={s.empty}>
+                    <Text style={s.emptyTitle}>Aucun programme</Text>
+                    <Text style={s.emptyText}>Créez votre premier programme pour lancer une séance.</Text>
+                    <PrimaryButton label="Créer un programme" iconLeft="plus" onPress={() => router.push('/programs/new')} />
+                </View>
+            </Screen>
         );
     }
 
+    // Programme de la dernière séance, sinon le premier programme
+    const resumed = programs.find((p) => p.id === lastSession?.programId) ?? programs[0];
+    const isFromLastSession = !!lastSession && resumed.id === lastSession.programId;
+    const others = programs.filter((p) => p.id !== resumed.id);
+
     return (
-        <View style={s.container}>
-            <ConfirmDialog
-                visible={!!deleteTarget}
-                title="Supprimer le programme"
-                message={`Supprimer "${deleteTarget?.name}" ? Les étapes associées seront supprimées aussi.`}
-                confirmLabel="Supprimer"
-                onConfirm={handleConfirmDelete}
-                onCancel={() => setDeleteTarget(null)}
-            />
-            <FlatList
-                data={programs}
-                keyExtractor={(item) => item.id}
-                contentContainerStyle={[s.listContent, { paddingBottom: 100 + insets.bottom }]}
-                renderItem={({ item }) => (
-                    <ListCard>
-                        <View style={s.cardHeader}>
-                            <TouchableOpacity style={s.cardMain} onPress={() => router.push(`/programs/${item.id}`)}>
-                                <Text style={s.name}>{item.name}</Text>
-                                <Text style={s.meta}>{item.rounds} tour{item.rounds > 1 ? 's' : ''}</Text>
-                            </TouchableOpacity>
-                            <View style={s.cardActions}>
-                                <ActionIconButton icon="play" onPress={() => router.push(`/programs/play/${item.id}`)} />
-                                <ActionIconButton icon="delete-outline" variant="danger" onPress={() => setDeleteTarget(item)} />
-                            </View>
+        <Screen scroll gap={28}>
+            {header}
+
+            <View style={s.section}>
+                <SectionLabel>Reprendre</SectionLabel>
+                <Surface radius={radius.hero} style={s.hero}>
+                    <View style={s.heroHead}>
+                        <View style={s.heroTitles}>
+                            <Text style={s.heroName} numberOfLines={2}>{resumed.name}</Text>
+                            {isFromLastSession && lastSession ? (
+                                <Text style={s.meta}>{formatLastTime(lastSession)}</Text>
+                            ) : null}
                         </View>
-                    </ListCard>
-                )}
-            />
-            <GlowRing borderRadius={28} style={{ position: 'absolute', right: 16, bottom: 16 + insets.bottom }}>
-                <TouchableOpacity style={s.fab} onPress={() => router.push('/programs/new')}>
-                    <Text style={s.fabText}>+</Text>
-                </TouchableOpacity>
-            </GlowRing>
-        </View>
+                        <IconButton
+                            icon="edit"
+                            variant="ghost"
+                            color={colors.text2}
+                            onPress={() => openEditor(resumed.id)}
+                            accessibilityLabel={`Modifier ${resumed.name}`}
+                            style={s.heroEdit}
+                        />
+                    </View>
+                    <View style={s.stats}>
+                        <Stat value={resumed.rounds} label={resumed.rounds > 1 ? 'tours' : 'tour'} />
+                        <Stat value={resumed.exerciseCount} label={resumed.exerciseCount > 1 ? 'exercices' : 'exercice'} />
+                        <Stat value={`${resumed.restBetweenRoundsSeconds} s`} label="entre tours" />
+                    </View>
+                    <PrimaryButton label="Lancer la séance" iconLeft="play" onPress={() => play(resumed.id)} />
+                </Surface>
+            </View>
+
+            {others.length > 0 ? (
+                <View style={s.section}>
+                    <SectionLabel>Tous les programmes</SectionLabel>
+                    <View style={s.list}>
+                        {others.map((program) => (
+                            <Pressable
+                                key={program.id}
+                                onPress={() => openEditor(program.id)}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Modifier ${program.name}`}
+                                style={({ pressed }) => [s.row, pressed && s.pressed]}
+                            >
+                                <View style={s.rowBody}>
+                                    <Text style={s.rowName} numberOfLines={1}>{program.name}</Text>
+                                    <Text style={s.meta}>
+                                        {plural(program.rounds, 'tour')} · {plural(program.exerciseCount, 'exercice')}
+                                    </Text>
+                                </View>
+                                {/* Bouton play : icône cyan, sans glow (le seul glow est « Lancer la séance ») */}
+                                <IconButton
+                                    icon="play"
+                                    color={colors.accent}
+                                    iconSize={16}
+                                    onPress={() => play(program.id)}
+                                    accessibilityLabel={`Lancer ${program.name}`}
+                                />
+                            </Pressable>
+                        ))}
+                    </View>
+                </View>
+            ) : null}
+        </Screen>
     );
 }
 
 const s = StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.background },
-    centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background, paddingHorizontal: 16 },
-    loadingText: { marginTop: 12, fontSize: 14, color: colors.textSecondary },
-    emptyText: { fontSize: 18, fontWeight: '700', color: colors.textPrimary, marginBottom: 8 },
-    emptySubText: { fontSize: 14, color: colors.textSecondary, marginBottom: 24 },
-    createButton: { backgroundColor: colors.accentPrimary, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 8 },
-    createButtonText: { color: colors.background, fontSize: 14, fontWeight: '700' },
-    listContent: { padding: 16 },
-    cardHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-    cardMain: { flex: 1 },
-    name: { color: colors.textPrimary, fontSize: 15, fontWeight: '700', marginBottom: 4 },
-    meta: { color: colors.textSecondary, fontSize: 12 },
-    cardActions: { flexDirection: 'row', gap: 8, justifyContent: 'flex-end', paddingTop: 2 },
-    fab: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.accentPrimary, justifyContent: 'center', alignItems: 'center' },
-    fabText: { color: colors.background, fontSize: 28, fontWeight: '300' },
+    loader: { marginTop: space.xxxl },
+    empty: { flex: 1, justifyContent: 'center', gap: space.md, paddingBottom: space.xxxl * 2 },
+    emptyTitle: { ...type.cardTitle, color: colors.text, textAlign: 'center' },
+    emptyText: { ...type.body, color: colors.text2, textAlign: 'center', marginBottom: space.md },
+    section: { gap: space.md },
+    hero: { padding: 22, gap: space.xl },
+    heroHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+    heroTitles: { flex: 1, gap: 6 },
+    heroName: { ...type.stat, color: colors.text },
+    heroEdit: { marginTop: -8, marginRight: -8 },
+    meta: { ...type.meta, color: colors.text2 },
+    stats: { flexDirection: 'row', gap: space.sm },
+    list: { gap: space.sm },
+    row: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 14,
+        paddingVertical: 14,
+        paddingLeft: 18,
+        paddingRight: 14,
+        borderRadius: radius.xl,
+        backgroundColor: colors.surface,
+    },
+    pressed: { opacity: 0.8 },
+    rowBody: { flex: 1, gap: space.xs },
+    rowName: { ...type.cardTitle, color: colors.text },
 });

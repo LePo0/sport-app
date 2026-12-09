@@ -15,7 +15,7 @@ export default function ProgramsLayout() {
                 name="index"
                 options={{
                     title: 'Programmes',
-                    headerBackVisible: false,
+                    headerShown: false,
                 }}
             />
             <Stack.Screen

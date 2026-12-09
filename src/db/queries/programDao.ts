@@ -1,7 +1,17 @@
 import * as SQLite from 'expo-sqlite';
-import { eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { db } from '../client';
-import { programs } from '../schema';
+import { programs, programSteps } from '../schema';
+import { StepType } from '../../types/enums';
+
+export interface ProgramSummary {
+    id: string;
+    name: string;
+    rounds: number;
+    restBetweenRoundsSeconds: number;
+    createdAt: number;
+    exerciseCount: number;
+}
 
 function generateId(): string {
     return `prog_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
@@ -26,15 +36,34 @@ export async function getProgramById(id: string): Promise<{ id: string; name: st
     return result || null;
 }
 
-export function watchPrograms(
-    callback: (programs: { id: string; name: string; rounds: number; restBetweenRoundsSeconds: number; createdAt: number }[]) => void
-): () => void {
-    getAllPrograms().then(callback).catch(console.error);
+// Liste des programmes avec leur nombre d'exercices (écran Programmes)
+export async function getProgramSummaries(): Promise<ProgramSummary[]> {
+    return db
+        .select({
+            id: programs.id,
+            name: programs.name,
+            rounds: programs.rounds,
+            restBetweenRoundsSeconds: programs.restBetweenRoundsSeconds,
+            createdAt: programs.createdAt,
+            exerciseCount: sql<number>`count(${programSteps.id})`,
+        })
+        .from(programs)
+        .leftJoin(
+            programSteps,
+            sql`${programSteps.programId} = ${programs.id} and ${programSteps.stepType} = ${StepType.EXERCISE}`
+        )
+        .groupBy(programs.id)
+        .orderBy(asc(programs.createdAt))
+        .all();
+}
 
-    const subscription = SQLite.addDatabaseChangeListener(({ tableName }: { tableName: string; databaseName: string; databaseFilePath: string; rowId: number }) => {
-        if (tableName === 'programs') {
-            getAllPrograms().then(callback).catch(console.error);
-        }
+// Se met à jour quand un programme ou ses étapes changent
+export function watchProgramSummaries(callback: (programs: ProgramSummary[]) => void): () => void {
+    const refresh = () => getProgramSummaries().then(callback).catch(console.error);
+    refresh();
+
+    const subscription = SQLite.addDatabaseChangeListener(({ tableName }) => {
+        if (tableName === 'programs' || tableName === 'programSteps') refresh();
     });
 
     return () => {
