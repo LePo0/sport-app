@@ -174,12 +174,16 @@ function ExerciseCard({ exercise, width, onPress, onLongPress }: {
     onLongPress: () => void;
 }) {
     const typeLabel = exercise.metricType === MetricType.REPS ? 'Répétitions' : 'Durée';
+    // Le libellé remplace le texte de la carte pour TalkBack / VoiceOver : il doit tout reprendre
+    const a11yLabel = [exercise.name, typeLabel.toLowerCase(), exercise.mediaPath ? null : 'sans média']
+        .filter(Boolean)
+        .join(', ');
     return (
         <Pressable
             onPress={onPress}
             onLongPress={onLongPress}
             accessibilityRole="button"
-            accessibilityLabel={exercise.name}
+            accessibilityLabel={a11yLabel}
             accessibilityHint="Appui long pour supprimer"
             style={({ pressed }) => [s.card, { width }, pressed && s.pressed]}
         >

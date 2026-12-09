@@ -58,10 +58,14 @@ const pressChip = (name: string) => {
     const chip = screen.getAllByRole('button', { name }).find((node) => node.props.accessibilityState?.selected !== undefined);
     fireEvent.press(chip!);
 };
-const card = (name: string) => within(screen.getByRole('button', { name }));
+// Carte d'exercice : son libellé commence par le nom (« Pompes, répétitions »)
+const cardButton = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name},`) });
+const card = (name: string) => within(cardButton(name));
 const search = (text: string) => fireEvent.changeText(screen.getByLabelText('Rechercher un exercice'), text);
 const visibleNames = () =>
-    screen.queryAllByRole('button', { name: /^(Pompes|Gainage|Élévations latérales)$/ }).map((node) => node.props.accessibilityLabel);
+    screen
+        .queryAllByRole('button', { name: /^(Pompes|Gainage|Élévations latérales),/ })
+        .map((node) => node.props.accessibilityLabel.split(',')[0]);
 
 beforeEach(() => {
     jest.clearAllMocks();
@@ -94,11 +98,20 @@ describe('Exercices', () => {
             expect(card('Élévations latérales').getByText('Répétitions · sans média')).toBeOnTheScreen();
         });
 
+        it('annonce le nom, le type et l’absence de média aux lecteurs d’écran', async () => {
+            givenExercises(all);
+            await openExercises();
+
+            expect(screen.getByRole('button', { name: 'Pompes, répétitions' })).toBeOnTheScreen();
+            expect(screen.getByRole('button', { name: 'Gainage, durée, sans média' })).toBeOnTheScreen();
+            expect(screen.getByRole('button', { name: 'Élévations latérales, répétitions, sans média' })).toBeOnTheScreen();
+        });
+
         it('ouvre la fiche d’un exercice', async () => {
             givenExercises(all);
             const router = await openExercises();
 
-            press('Gainage');
+            fireEvent.press(cardButton('Gainage'));
             expect(router.getPathname()).toBe('/exercises/e2');
             expect(screen.getByText('Fiche exercice')).toBeOnTheScreen();
         });
@@ -185,7 +198,7 @@ describe('Exercices', () => {
 
     describe('suppression', () => {
         async function longPress(name: string) {
-            fireEvent(screen.getByRole('button', { name }), 'longPress');
+            fireEvent(cardButton(name), 'longPress');
             await act(async () => {});
             expect(screen.getByRole('header', { name: "Supprimer l'exercice ?" })).toBeOnTheScreen();
         }
