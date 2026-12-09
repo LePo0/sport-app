@@ -1,5 +1,4 @@
 import React, { useEffect } from 'react';
-import { View, Text } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { Tabs } from 'expo-router/js-tabs';
 import { getFocusedRouteNameFromRoute, type ParamListBase, type RouteProp } from 'expo-router/react-navigation';
@@ -9,6 +8,7 @@ import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-goog
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useDatabaseMigrations } from '../hooks/useDatabaseMigrations';
 import { ErrorBoundary } from '../components/ErrorBoundary';
+import { FullScreenMessage } from '../components/FullScreenMessage';
 import { Icon } from '../components/ui/Icon';
 import { TabBar } from '../components/ui/TabBar';
 import { colors } from '../theme/colors';
@@ -83,24 +83,11 @@ export default function RootLayout() {
     if (!isReady) return null;
 
     if (isError) {
-        return (
-            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background, paddingHorizontal: 16 }}>
-                <Text style={{ fontSize: 18, fontWeight: 'bold', color: colors.danger, marginBottom: 8 }}>
-                    Erreur d'initialisation
-                </Text>
-                <Text style={{ fontSize: 14, color: colors.textSecondary, textAlign: 'center' }}>
-                    {error?.message}
-                </Text>
-            </View>
-        );
+        return <FullScreenMessage title="Erreur d'initialisation" message={error?.message} />;
     }
 
     if (!isSuccess) {
-        return (
-            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background }}>
-                <Text style={{ fontSize: 16, color: colors.textPrimary }}>Base de données non prête</Text>
-            </View>
-        );
+        return <FullScreenMessage title="Base de données non prête" />;
     }
 
     return (

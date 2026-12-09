@@ -433,7 +433,7 @@ const s = StyleSheet.create({
     emptyHint: { ...type.meta, color: colors.text2 },
     stepDragging: { backgroundColor: colors.surface2 },
     stepGap: { height: space.sm },
-    handle: { width: 32, height: 44, alignItems: 'center', justifyContent: 'center' },
+    handle: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     addButton: { borderRadius: radius.md },
     hint: { ...type.caption, color: colors.text2, textAlign: 'center' },
 });

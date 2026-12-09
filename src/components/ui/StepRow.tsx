@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
         minHeight: 56,
         paddingVertical: space.md,
         paddingLeft: space.lg,
-        paddingRight: 6,
+        paddingRight: 0,
         borderRadius: radius.lg,
         backgroundColor: colors.surface,
     },

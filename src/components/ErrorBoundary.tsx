@@ -1,6 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { colors } from '../theme/colors';
+import { FullScreenMessage } from './FullScreenMessage';
 
 interface Props {
     children: React.ReactNode;
@@ -24,20 +23,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
     render() {
         if (this.state.error) {
-            return (
-                <View style={s.container}>
-                    <Text style={s.title}>Une erreur est survenue</Text>
-                    <Text style={s.message}>{this.state.error.message}</Text>
-                </View>
-            );
+            return <FullScreenMessage title="Une erreur est survenue" message={this.state.error.message} />;
         }
 
         return this.props.children;
     }
 }
-
-const s = StyleSheet.create({
-    container: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background, paddingHorizontal: 24 },
-    title: { fontSize: 18, fontWeight: '700', color: colors.danger, marginBottom: 8, textAlign: 'center' },
-    message: { fontSize: 13, color: colors.textSecondary, textAlign: 'center' },
-});

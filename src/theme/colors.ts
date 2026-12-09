@@ -28,21 +28,6 @@ const palette = {
     overlay: 'rgba(0,0,0,0.75)', // fond assombri des modales
 } as const;
 
-export const colors = {
-    ...palette,
-
-    // Alias de l'ancien thème — à supprimer une fois les écrans migrés (phase 4)
-    background: palette.bg,
-    surfaceElevated: palette.surface2,
-    accentPrimary: palette.accent,
-    accentSecondary: palette.accent,
-    textPrimary: palette.text,
-    textSecondary: palette.text2,
-    success: palette.accent,
-    warning: palette.rest,
-    border: palette.line,
-    borderAccent: palette.accentSoft,
-    disabled: palette.line,
-} as const;
+export const colors = palette;
 
 export type Colors = typeof colors;

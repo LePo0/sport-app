@@ -158,7 +158,7 @@ export default function ProfileScreen() {
                             // Valider le clavier fait perdre le focus : une seule sauvegarde, au blur
                             onBlur={saveHeight}
                             placeholder="175"
-                            placeholderTextColor={colors.textDecor}
+                            placeholderTextColor={colors.text2}
                             accessibilityLabel="Taille en centimètres"
                         />
                         <Text style={s.unit}>cm</Text>

@@ -137,7 +137,7 @@ function NumberField({ label, value, onChange, placeholder, rest = false }: Numb
                 value={value}
                 onChangeText={onChange}
                 placeholder={placeholder}
-                placeholderTextColor={colors.textDecor}
+                placeholderTextColor={colors.text2}
                 accessibilityLabel={label}
             />
         </View>

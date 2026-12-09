@@ -229,7 +229,7 @@ const s = StyleSheet.create({
     dayWithSession: { backgroundColor: colors.accentSoft },
     daySelected: { backgroundColor: colors.accent, boxShadow: glow.selectedDay },
     dayText: { fontFamily: fonts.body, fontSize: 14, color: colors.text },
-    dayTextOutside: { color: colors.textDecor },
+    dayTextOutside: { color: colors.text2 },
     dayTextSession: { fontFamily: fonts.bodySemi, color: colors.accent },
     dayTextSelected: { fontFamily: fonts.bodySemi, color: colors.onAccent },
     day: { gap: 10 },
