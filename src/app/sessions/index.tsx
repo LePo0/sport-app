@@ -5,7 +5,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { colors } from '../../theme/colors';
 import { glow } from '../../theme/glow';
 import { fonts, type } from '../../theme/typography';
-import { radius, sizes, space } from '../../theme/layout';
+import { radius, space } from '../../theme/layout';
 import {
     getCurrentMonthStats,
     getSessionDates,
@@ -20,6 +20,7 @@ import { SectionLabel } from '../../components/ui/SectionLabel';
 import { Stat } from '../../components/ui/Stat';
 import { Surface } from '../../components/ui/Surface';
 import { Icon } from '../../components/ui/Icon';
+import { IconButton } from '../../components/ui/IconButton';
 
 LocaleConfig.locales.fr = {
     monthNames: ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'],
@@ -116,16 +117,7 @@ export default function SessionsScreen() {
                         markedDates={markedDates}
                         onDayPress={(day: DateData) => selectDate(day.dateString).catch(console.error)}
                         dayComponent={CalendarDay}
-                        renderArrow={(direction) => (
-                            <Icon name={direction === 'left' ? 'back' : 'chevronRight'} size={20} color={colors.text2} />
-                        )}
-                        renderHeader={(date) =>
-                            date ? (
-                                <Text style={s.month}>
-                                    {LocaleConfig.locales.fr.monthNames[date.getMonth()]} {date.getFullYear()}
-                                </Text>
-                            ) : null
-                        }
+                        customHeader={MonthHeader}
                         theme={calendarTheme}
                         style={s.calendar}
                     />
@@ -203,19 +195,60 @@ function CalendarDay({ date, state, marking, onPress }: DayComponentProps) {
     );
 }
 
-// Le thème accepte des surcharges de feuilles de style internes (clés « stylesheet.* »)
+// Initiales des jours, lundi en premier (firstDay={1})
+const WEEK_DAY_INITIALS = [...LocaleConfig.locales.fr.dayNamesShort.slice(1), LocaleConfig.locales.fr.dayNamesShort[0]];
+
+type MonthHeaderProps = {
+    /** Mois affiché (XDate fourni par react-native-calendars). */
+    month?: { getMonth(): number; getFullYear(): number };
+    addMonth?: (count: number) => void;
+};
+
+// En-tête remplaçant celui de la bibliothèque, dont le contenu est masqué aux lecteurs d'écran
+// et qui n'a pas de libellé : le mois est un titre annoncé à chaque changement, les flèches
+// sont de vrais boutons nommés.
+function MonthHeader({ month, addMonth }: MonthHeaderProps) {
+    if (!month) return null;
+    const label = `${LocaleConfig.locales.fr.monthNames[month.getMonth()]} ${month.getFullYear()}`;
+
+    return (
+        <View>
+            <View style={s.monthRow}>
+                <IconButton
+                    icon="back"
+                    variant="ghost"
+                    color={colors.text2}
+                    iconSize={20}
+                    onPress={() => addMonth?.(-1)}
+                    accessibilityLabel="Mois précédent"
+                />
+                <Text style={s.month} accessibilityRole="header" accessibilityLiveRegion="polite">
+                    {label}
+                </Text>
+                <IconButton
+                    icon="chevronRight"
+                    variant="ghost"
+                    color={colors.text2}
+                    iconSize={20}
+                    onPress={() => addMonth?.(1)}
+                    accessibilityLabel="Mois suivant"
+                />
+            </View>
+            {/* Initiales seules : inutiles à l'oral, masquées aux lecteurs d'écran */}
+            <View style={s.weekDays} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                {WEEK_DAY_INITIALS.map((initial, index) => (
+                    <Text key={index} style={s.weekDay}>
+                        {initial}
+                    </Text>
+                ))}
+            </View>
+        </View>
+    );
+}
+
 const calendarTheme = {
     calendarBackground: 'transparent',
-    textSectionTitleColor: colors.text2,
-    textDayHeaderFontFamily: fonts.bodySemi,
-    textDayHeaderFontSize: 11,
-    arrowColor: colors.text2,
     weekVerticalMargin: 1,
-    'stylesheet.calendar.header': {
-        header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: space.sm },
-        arrow: { width: sizes.touch, height: sizes.touch, alignItems: 'center', justifyContent: 'center' },
-        week: { flexDirection: 'row', justifyContent: 'space-around', height: 24, alignItems: 'center' },
-    },
 } as Record<string, unknown>;
 
 const s = StyleSheet.create({
@@ -223,7 +256,19 @@ const s = StyleSheet.create({
     calendarCard: { paddingTop: 14, paddingHorizontal: space.md, paddingBottom: space.lg },
     calendar: { backgroundColor: 'transparent' },
     loader: { marginVertical: space.xxxl * 2 },
+    // En-tête du calendrier : mêmes mesures que l'en-tête d'origine de react-native-calendars
+    monthRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: space.sm },
     month: { fontFamily: fonts.displaySemi, fontSize: 22, lineHeight: 26, color: colors.text },
+    weekDays: { flexDirection: 'row', justifyContent: 'space-around', height: 24, alignItems: 'center' },
+    weekDay: {
+        width: 32,
+        marginTop: 2,
+        marginBottom: 7,
+        textAlign: 'center',
+        fontFamily: fonts.bodySemi,
+        fontSize: 11,
+        color: colors.text2,
+    },
     dayCell: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     dayCircle: { width: DAY_SIZE, height: DAY_SIZE, borderRadius: DAY_SIZE / 2, alignItems: 'center', justifyContent: 'center' },
     dayWithSession: { backgroundColor: colors.accentSoft },

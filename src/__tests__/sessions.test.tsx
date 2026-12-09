@@ -64,7 +64,8 @@ function renderSessions() {
     );
 }
 
-const pressDay = (label: string) => fireEvent.press(screen.getByRole('button', { name: label }));
+const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+const pressDay = press;
 const flush = () => act(async () => {});
 
 // Attend la fin du chargement (stats, calendrier, séances du jour sélectionné)
@@ -105,11 +106,36 @@ describe('Séances', () => {
 
             expect(screen.getByText('mercredi 10 janvier')).toBeOnTheScreen();
             expect(mockGetSessionsForDate).toHaveBeenCalledWith('2024-01-10');
-            // Mois affiché : celui du jour sélectionné. L'en-tête est un élément « adjustable »
-            // dont la bibliothèque masque le contenu aux technologies d'assistance.
-            expect(screen.getByText('Janvier 2024', { includeHiddenElements: true })).toBeOnTheScreen();
+            // Mois affiché : celui du jour sélectionné
+            expect(screen.getByRole('header', { name: 'Janvier 2024' })).toBeOnTheScreen();
             expect(screen.getByRole('button', { name: '10, séance', selected: true })).toBeOnTheScreen();
             expect(screen.getByRole('button', { name: '3, séance', selected: false })).toBeOnTheScreen();
+        });
+
+        it('annonce le mois et change de mois avec des boutons nommés', async () => {
+            givenSessions();
+            await openSessions();
+
+            press('Mois suivant');
+            expect(screen.getByRole('header', { name: 'Février 2024' })).toBeOnTheScreen();
+            expect(screen.queryByRole('button', { name: '10, séance' })).toBeNull();
+
+            press('Mois précédent');
+            press('Mois précédent');
+            expect(screen.getByRole('header', { name: 'Décembre 2023' })).toBeOnTheScreen();
+
+            press('Mois suivant');
+            expect(screen.getByRole('button', { name: '10, séance' })).toBeOnTheScreen();
+        });
+
+        it('masque les initiales des jours aux lecteurs d’écran', async () => {
+            givenSessions();
+            await openSessions();
+
+            // Visibles à l'écran (lundi en premier), mais pas annoncées une à une
+            const initials = screen.getAllByText(/^[LMJVSD]$/, { includeHiddenElements: true });
+            expect(initials.map((node) => node.props.children)).toEqual(['L', 'M', 'M', 'J', 'V', 'S', 'D']);
+            expect(screen.queryAllByText(/^[LMJVSD]$/)).toHaveLength(0);
         });
 
         it('liste les séances du jour choisi', async () => {
