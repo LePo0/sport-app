@@ -1,14 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-    View,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    Alert,
-    ScrollView,
-    ActivityIndicator,
-} from 'react-native';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { View, TextInput, Alert, ActivityIndicator, StyleSheet } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { ExerciseFormData } from '../../types/exercise';
@@ -21,9 +13,13 @@ import {
 } from '../../db/queries/exerciseDao';
 import { MetricTypeToggle } from '../../components/MetricTypeToggle';
 import { MediaPicker } from '../../components/MediaPicker';
-import { exerciseEditStyles } from './styles';
 import { colors } from '../../theme/colors';
-import { HeaderBackButton } from '../../components/ui/HeaderBackButton';
+import { type } from '../../theme/typography';
+import { space } from '../../theme/layout';
+import { Screen } from '../../components/ui/Screen';
+import { IconButton } from '../../components/ui/IconButton';
+import { SectionLabel } from '../../components/ui/SectionLabel';
+import { PrimaryButton } from '../../components/ui/PrimaryButton';
 
 export default function ExerciseEditScreen() {
     const { id } = useLocalSearchParams<{ id?: string }>();
@@ -184,76 +180,63 @@ export default function ExerciseEditScreen() {
 
     if (isLoading) {
         return (
-            <View style={exerciseEditStyles.centerContainer}>
-                <ActivityIndicator size="large" color={colors.accentPrimary} />
-                <Text style={exerciseEditStyles.loadingText}>Chargement...</Text>
-            </View>
+            <Screen style={s.center}>
+                <ActivityIndicator size="large" color={colors.accent} />
+            </Screen>
         );
     }
 
     return (
-        <ScrollView style={exerciseEditStyles.container} showsVerticalScrollIndicator={false}>
-            <Stack.Screen
-                options={{
-                    headerBackVisible: false,
-                    headerLeft: () => <HeaderBackButton onPress={() => router.back()} />,
-                }}
+        <Screen
+            scroll
+            gap={28}
+            footer={<PrimaryButton label={isEditMode ? 'Enregistrer' : 'Créer'} onPress={handleSave} loading={isSaving} />}
+        >
+            <View style={s.nav}>
+                <IconButton icon="back" variant="ghost" iconSize={22} onPress={() => router.back()} accessibilityLabel="Retour" />
+            </View>
+
+            <View style={s.nameField}>
+                <SectionLabel>Nom de l'exercice</SectionLabel>
+                <TextInput
+                    style={s.nameInput}
+                    placeholder="Pompes, squats…"
+                    value={formData.name}
+                    onChangeText={(text) => setFormData((prev) => ({ ...prev, name: text }))}
+                    placeholderTextColor={colors.text2}
+                    accessibilityLabel="Nom de l'exercice"
+                />
+            </View>
+
+            <MetricTypeToggle
+                value={formData.metricType}
+                onChange={(metricType) => setFormData((prev) => ({ ...prev, metricType }))}
             />
-            <View style={exerciseEditStyles.content}>
-                <Text style={exerciseEditStyles.sectionTitle}>Détails de l'exercice</Text>
 
-                {/* Champ Nom */}
-                <View style={exerciseEditStyles.fieldGroup}>
-                    <Text style={exerciseEditStyles.label}>Nom de l'exercice *</Text>
-                    <TextInput
-                        style={exerciseEditStyles.input}
-                        placeholder="ex : Pompes, Squats, Course"
-                        value={formData.name}
-                        onChangeText={(text) => setFormData((prev) => ({ ...prev, name: text }))}
-                        placeholderTextColor={colors.text2}
-                    />
-                </View>
-
-                {/* Toggle Type Métrique */}
-                <MetricTypeToggle
-                    value={formData.metricType}
-                    onChange={(metricType) => setFormData((prev) => ({ ...prev, metricType }))}
-                />
-
-                {/* Media Picker */}
-                <MediaPicker
-                    mediaPath={formData.mediaPath}
-                    mediaType={formData.mediaType}
-                    isBusy={isPickingMedia}
-                    onPick={handlePickMedia}
-                    onRemove={handleRemoveMedia}
-                />
-            </View>
-
-            {/* Boutons d'action */}
-            <View style={exerciseEditStyles.actions}>
-                <TouchableOpacity
-                    style={[exerciseEditStyles.button, exerciseEditStyles.cancelButton]}
-                    onPress={() => router.back()}
-                    disabled={isSaving}
-                >
-                    <Text style={exerciseEditStyles.cancelButtonText}>Annuler</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                    style={[exerciseEditStyles.button, exerciseEditStyles.saveButton, isSaving && exerciseEditStyles.saveButtonDisabled]}
-                    onPress={handleSave}
-                    disabled={isSaving}
-                >
-                    {isSaving ? (
-                        <ActivityIndicator size="small" color={colors.onAccent} />
-                    ) : (
-                        <Text style={exerciseEditStyles.saveButtonText}>{isEditMode ? 'Modifier' : 'Créer'}</Text>
-                    )}
-                </TouchableOpacity>
-            </View>
-        </ScrollView>
+            <MediaPicker
+                mediaPath={formData.mediaPath}
+                mediaType={formData.mediaType}
+                isBusy={isPickingMedia}
+                onPick={handlePickMedia}
+                onRemove={handleRemoveMedia}
+            />
+        </Screen>
     );
 }
+
+const s = StyleSheet.create({
+    center: { justifyContent: 'center', alignItems: 'center' },
+    nav: { flexDirection: 'row', marginHorizontal: -10, marginBottom: -6 },
+    nameField: { gap: 6 },
+    nameInput: {
+        ...type.screenTitle,
+        color: colors.text,
+        paddingVertical: 0,
+        paddingBottom: space.sm,
+        borderBottomWidth: 1,
+        borderBottomColor: colors.line,
+    },
+});
 
 const MEDIA_DIRECTORY = `${FileSystem.documentDirectory}exercise-media/`;
 

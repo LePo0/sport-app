@@ -1,44 +1,59 @@
-import React, { useState, useEffect } from 'react';
-import {
-    View,
-    Text,
-    FlatList,
-    TouchableOpacity,
-    StyleSheet,
-    ActivityIndicator,
-} from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme/colors';
+import { fonts, type } from '../../theme/typography';
+import { radius, screenPadding, space } from '../../theme/layout';
 import { Exercise } from '../../types/exercise';
-import { watchExercises, deleteExerciseById, getProgramsUsingExercise } from '../../db/queries/exerciseDao';
 import { MetricType } from '../../types/enums';
+import { watchExercises, deleteExerciseById, getProgramsUsingExercise } from '../../db/queries/exerciseDao';
+import { ExerciseMedia } from '../../components/ExerciseMedia';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { GlowRing } from '../../components/ui/GlowRing';
-import { ActionIconButton } from '../../components/ui/ActionIconButton';
-import { ListCard } from '../../components/ui/ListCard';
+import { Screen } from '../../components/ui/Screen';
+import { ScreenTitle } from '../../components/ui/ScreenTitle';
+import { IconButton } from '../../components/ui/IconButton';
+import { Icon } from '../../components/ui/Icon';
+import { Chip } from '../../components/ui/Chip';
+import { PrimaryButton } from '../../components/ui/PrimaryButton';
+
+type Filter = 'all' | MetricType;
+
+interface DeleteTarget {
+    id: string;
+    name: string;
+    programNames: string[];
+}
+
+// Recherche insensible à la casse et aux accents
+const normalize = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export default function ExercisesListScreen() {
+    const router = useRouter();
+    const { width } = useWindowDimensions();
+    const cardWidth = (width - screenPadding * 2 - space.md) / 2;
     const [exercises, setExercises] = useState<Exercise[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string; programNames?: string[] } | null>(null);
-    const router = useRouter();
-    const insets = useSafeAreaInsets();
+    const [query, setQuery] = useState('');
+    const [filter, setFilter] = useState<Filter>('all');
+    const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
 
     useEffect(() => {
-        // Ajoute l'écouteur sur la table exercises
-        const cleanup = watchExercises((data) => {
+        return watchExercises((data) => {
             setExercises(data);
             setIsLoading(false);
         });
-
-        // Cleanup synchrone au unmount
-        return cleanup;
     }, []);
 
-    const handleDelete = async (id: string, name: string) => {
-        const usedIn = await getProgramsUsingExercise(id);
-        setDeleteTarget({ id, name, programNames: usedIn.map(p => p.programName) });
+    const visible = useMemo(() => {
+        const q = normalize(query.trim());
+        return exercises.filter(
+            (e) => (filter === 'all' || e.metricType === filter) && (!q || normalize(e.name).includes(q))
+        );
+    }, [exercises, query, filter]);
+
+    const askDelete = async (exercise: Exercise) => {
+        const usedIn = await getProgramsUsingExercise(exercise.id);
+        setDeleteTarget({ id: exercise.id, name: exercise.name, programNames: usedIn.map((p) => p.programName) });
     };
 
     const confirmDelete = async () => {
@@ -52,188 +67,159 @@ export default function ExercisesListScreen() {
         }
     };
 
-    const handleEditExercise = (id: string) => {
-        router.push(`/exercises/${id}`);
-    };
+    const createExercise = () => router.push('/exercises/new');
 
-    const renderExerciseItem = ({ item }: { item: Exercise }) => (
-        <TouchableOpacity
-            onPress={() => handleEditExercise(item.id)}
-        >
-            <ListCard>
-                <View style={styles.cardHeader}>
-                    <View style={styles.cardMain}>
-                        <Text style={styles.exerciseName}>{item.name}</Text>
-                        <View style={styles.exerciseDetails}>
-                            <Text style={styles.metricTypeLabel}>
-                                {item.metricType === MetricType.REPS ? 'Répétitions' : 'Durée'}
-                            </Text>
-                            {item.mediaPath && (
-                                <Text style={styles.mediaLabel}>
-                                    {item.mediaType === 'image' ? 'Image' : 'Vidéo'}
-                                </Text>
-                            )}
-                        </View>
-                    </View>
-                    <View style={styles.cardActions}>
-                        <ActionIconButton icon="delete-outline" variant="danger" onPress={() => handleDelete(item.id, item.name)} />
-                    </View>
-                </View>
-            </ListCard>
-        </TouchableOpacity>
+    const header = (
+        <ScreenTitle
+            title="Exercices"
+            action={<IconButton icon="plus" onPress={createExercise} accessibilityLabel="Nouvel exercice" />}
+        />
     );
 
     if (isLoading) {
         return (
-            <View style={styles.centerContainer}>
-                <ActivityIndicator size="large" color={colors.accentPrimary} />
-                <Text style={styles.loadingText}>Chargement des exercices...</Text>
-            </View>
+            <Screen>
+                {header}
+                <ActivityIndicator color={colors.accent} style={s.loader} />
+            </Screen>
         );
     }
 
     if (exercises.length === 0) {
         return (
-            <View style={styles.centerContainer}>
-                <Text style={styles.emptyText}>Aucun exercice</Text>
-                <Text style={styles.emptySubText}>Appuyez sur + pour créer votre premier exercice</Text>
-                <TouchableOpacity
-                    style={styles.createButton}
-                    onPress={() => router.push('/exercises/new')}
-                >
-                    <Text style={styles.createButtonText}>+ Créer un exercice</Text>
-                </TouchableOpacity>
-            </View>
+            <Screen>
+                {header}
+                <View style={s.empty}>
+                    <Text style={s.emptyTitle}>Aucun exercice</Text>
+                    <Text style={s.emptyText}>Créez vos exercices pour les ajouter ensuite à un programme.</Text>
+                    <PrimaryButton label="Créer un exercice" iconLeft="plus" onPress={createExercise} />
+                </View>
+            </Screen>
         );
     }
 
     return (
-        <View style={styles.container}>
+        <Screen gap={20}>
+            {header}
+
+            <View style={s.controls}>
+                <View style={s.search}>
+                    <Icon name="search" size={18} color={colors.text2} />
+                    <TextInput
+                        style={s.searchInput}
+                        value={query}
+                        onChangeText={setQuery}
+                        placeholder="Rechercher"
+                        placeholderTextColor={colors.text2}
+                        accessibilityLabel="Rechercher un exercice"
+                        returnKeyType="search"
+                    />
+                </View>
+                <View style={s.filters}>
+                    <Chip label={`Tous · ${exercises.length}`} selected={filter === 'all'} onPress={() => setFilter('all')} />
+                    <Chip label="Répétitions" selected={filter === MetricType.REPS} onPress={() => setFilter(MetricType.REPS)} />
+                    <Chip label="Durée" selected={filter === MetricType.TIME} onPress={() => setFilter(MetricType.TIME)} />
+                </View>
+            </View>
+
+            <FlatList
+                data={visible}
+                keyExtractor={(item) => item.id}
+                numColumns={2}
+                style={s.grid}
+                columnWrapperStyle={s.gridRow}
+                contentContainerStyle={s.gridContent}
+                keyboardShouldPersistTaps="handled"
+                ListEmptyComponent={<Text style={s.noResult}>Aucun exercice ne correspond.</Text>}
+                ListFooterComponent={<Text style={s.hint}>Appui long sur un exercice pour le supprimer.</Text>}
+                renderItem={({ item }) => (
+                    <ExerciseCard
+                        exercise={item}
+                        width={cardWidth}
+                        onPress={() => router.push(`/exercises/${item.id}`)}
+                        onLongPress={() => askDelete(item).catch(console.error)}
+                    />
+                )}
+            />
+
             <ConfirmDialog
                 visible={!!deleteTarget}
-                title="Supprimer l'exercice"
+                title="Supprimer l'exercice ?"
                 message={
-                    deleteTarget?.programNames?.length
-                        ? `Cet exercice est utilisé dans : ${deleteTarget.programNames.join(', ')}.\nLe supprimer laissera ces étapes sans exercice associé. Continuer ?`
-                        : `Supprimer "${deleteTarget?.name}" ? Cette action est irréversible.`
+                    deleteTarget?.programNames.length
+                        ? `« ${deleteTarget.name} » est utilisé dans : ${deleteTarget.programNames.join(', ')}.\nLe supprimer laissera ces étapes sans exercice associé.`
+                        : `« ${deleteTarget?.name} » sera supprimé. Cette action est irréversible.`
                 }
                 confirmLabel="Supprimer"
                 onConfirm={confirmDelete}
                 onCancel={() => setDeleteTarget(null)}
             />
-            <FlatList
-                data={exercises}
-                keyExtractor={(item) => item.id}
-                renderItem={renderExerciseItem}
-                contentContainerStyle={[styles.listContent, { paddingBottom: 100 + insets.bottom }]}
-            />
-            <GlowRing borderRadius={28} style={{ position: 'absolute', right: 16, bottom: 16 + insets.bottom }}>
-                <TouchableOpacity
-                    style={styles.fab}
-                    onPress={() => router.push('/exercises/new')}
-                >
-                    <Text style={styles.fabText}>+</Text>
-                </TouchableOpacity>
-            </GlowRing>
-        </View>
+        </Screen>
     );
 }
 
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: colors.background,
-    },
-    centerContainer: {
-        flex: 1,
-        justifyContent: 'center',
+function ExerciseCard({ exercise, width, onPress, onLongPress }: {
+    exercise: Exercise;
+    width: number;
+    onPress: () => void;
+    onLongPress: () => void;
+}) {
+    const typeLabel = exercise.metricType === MetricType.REPS ? 'Répétitions' : 'Durée';
+    return (
+        <Pressable
+            onPress={onPress}
+            onLongPress={onLongPress}
+            accessibilityRole="button"
+            accessibilityLabel={exercise.name}
+            accessibilityHint="Appui long pour supprimer"
+            style={({ pressed }) => [s.card, { width }, pressed && s.pressed]}
+        >
+            <ExerciseMedia
+                mediaPath={exercise.mediaPath ?? null}
+                mediaType={exercise.mediaType ?? null}
+                paused
+                style={s.thumb}
+            />
+            <View style={s.cardBody}>
+                <Text style={s.cardName} numberOfLines={2}>{exercise.name}</Text>
+                <Text style={s.cardMeta}>{exercise.mediaPath ? typeLabel : `${typeLabel} · sans média`}</Text>
+            </View>
+        </Pressable>
+    );
+}
+
+const s = StyleSheet.create({
+    loader: { marginTop: space.xxxl },
+    empty: { flex: 1, justifyContent: 'center', gap: space.md, paddingBottom: space.xxxl * 2 },
+    emptyTitle: { ...type.cardTitle, color: colors.text, textAlign: 'center' },
+    emptyText: { ...type.body, color: colors.text2, textAlign: 'center', marginBottom: space.md },
+    controls: { gap: space.md },
+    search: {
+        height: 48,
+        borderRadius: radius.md,
+        backgroundColor: colors.surface,
+        flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: colors.background,
-        paddingHorizontal: 16,
+        gap: 10,
+        paddingHorizontal: 14,
     },
-    loadingText: {
-        marginTop: 12,
-        fontSize: 14,
-        color: colors.textSecondary,
+    searchInput: { flex: 1, fontFamily: fonts.body, fontSize: 15, color: colors.text, paddingVertical: 0 },
+    filters: { flexDirection: 'row', gap: space.sm },
+    grid: { flex: 1 },
+    gridRow: { gap: space.md },
+    gridContent: { gap: space.md, paddingBottom: space.xxxl },
+    card: {
+        backgroundColor: colors.surface,
+        borderRadius: radius.xl,
+        padding: space.sm,
+        paddingBottom: 14,
+        gap: 10,
     },
-    emptyText: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        color: colors.textPrimary,
-        marginBottom: 8,
-    },
-    emptySubText: {
-        fontSize: 14,
-        color: colors.textSecondary,
-        marginBottom: 24,
-    },
-    createButton: {
-        backgroundColor: colors.accentPrimary,
-        paddingHorizontal: 20,
-        paddingVertical: 12,
-        borderRadius: 8,
-    },
-    createButtonText: {
-        color: colors.background,
-        fontSize: 14,
-        fontWeight: '600',
-    },
-    listContent: {
-        padding: 16,
-    },
-    cardHeader: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        gap: 12,
-    },
-    cardMain: {
-        flex: 1,
-    },
-    exerciseName: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: colors.textPrimary,
-        marginBottom: 4,
-    },
-    exerciseDetails: {
-        flexDirection: 'row',
-        gap: 8,
-    },
-    metricTypeLabel: {
-        fontSize: 12,
-        color: colors.accentPrimary,
-        backgroundColor: colors.background,
-        paddingHorizontal: 8,
-        paddingVertical: 2,
-        borderRadius: 4,
-        borderWidth: 1,
-        borderColor: colors.accentPrimary,
-    },
-    mediaLabel: {
-        fontSize: 12,
-        color: colors.textSecondary,
-        backgroundColor: colors.border,
-        paddingHorizontal: 8,
-        paddingVertical: 2,
-        borderRadius: 4,
-    },
-    cardActions: {
-        flexDirection: 'row',
-        gap: 8,
-        justifyContent: 'flex-end',
-        paddingTop: 2,
-    },
-    fab: {
-        width: 56,
-        height: 56,
-        borderRadius: 28,
-        backgroundColor: colors.accentPrimary,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    fabText: {
-        color: colors.background,
-        fontSize: 28,
-        fontWeight: '300',
-    },
+    pressed: { opacity: 0.8 },
+    thumb: { aspectRatio: 1, borderRadius: radius.sm },
+    cardBody: { paddingHorizontal: 6, gap: space.xs },
+    cardName: { fontFamily: fonts.bodySemi, fontSize: 15, lineHeight: 20, color: colors.text },
+    cardMeta: { ...type.caption, color: colors.text2 },
+    noResult: { ...type.meta, color: colors.text2, textAlign: 'center', marginTop: space.xxl },
+    hint: { ...type.caption, color: colors.text2, textAlign: 'center', marginTop: space.sm },
 });

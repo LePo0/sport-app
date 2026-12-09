@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { View, Text } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { Tabs } from 'expo-router/js-tabs';
-import { getFocusedRouteNameFromRoute } from 'expo-router/react-navigation';
+import { getFocusedRouteNameFromRoute, type ParamListBase, type RouteProp } from 'expo-router/react-navigation';
 import { useFonts } from 'expo-font';
 import { BarlowCondensed_600SemiBold, BarlowCondensed_700Bold } from '@expo-google-fonts/barlow-condensed';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
@@ -16,7 +16,10 @@ import { colors } from '../theme/colors';
 // Garde le splash natif jusqu'au chargement des polices et de la base
 SplashScreen.preventAutoHideAsync();
 
-const PUSHED_PROGRAM_ROUTES = ['[id]', 'play/[id]'];
+// Écrans poussés (édition, lecteur) : affichés sans tab bar
+const PUSHED_ROUTES = ['[id]', 'play/[id]'];
+const hideTabBarOnPushed = (route: RouteProp<ParamListBase>) =>
+    PUSHED_ROUTES.includes(getFocusedRouteNameFromRoute(route) ?? '') ? { display: 'none' as const } : undefined;
 
 function AppTabs() {
     return (
@@ -30,19 +33,17 @@ function AppTabs() {
             <Tabs.Screen name="index" options={{ href: null }} />
             <Tabs.Screen
                 name="exercises"
-                options={{
+                options={({ route }) => ({
                     title: 'Exercices',
+                    tabBarStyle: hideTabBarOnPushed(route),
                     tabBarIcon: ({ color, size }) => <Icon name="dumbbell" size={size} color={color} strokeWidth={1.8} />,
-                }}
+                })}
             />
             <Tabs.Screen
                 name="programs"
                 options={({ route }) => ({
                     title: 'Programmes',
-                    // Écrans poussés (édition, lecteur) : sans tab bar
-                    tabBarStyle: PUSHED_PROGRAM_ROUTES.includes(getFocusedRouteNameFromRoute(route) ?? '')
-                        ? { display: 'none' }
-                        : undefined,
+                    tabBarStyle: hideTabBarOnPushed(route),
                     tabBarIcon: ({ color, size }) => <Icon name="list" size={size} color={color} strokeWidth={1.8} />,
                 })}
             />

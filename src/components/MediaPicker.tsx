@@ -1,8 +1,13 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
-import { MediaType } from '../types/enums';
+import { StyleSheet, Text, View } from 'react-native';
 import { colors } from '../theme/colors';
+import { type } from '../theme/typography';
+import { radius, space } from '../theme/layout';
+import { MediaType } from '../types/enums';
 import { ExerciseMedia } from './ExerciseMedia';
+import { SecondaryButton } from './ui/SecondaryButton';
+import { SectionLabel } from './ui/SectionLabel';
+import { Surface } from './ui/Surface';
 
 interface MediaPickerProps {
     mediaPath: string | null;
@@ -12,103 +17,34 @@ interface MediaPickerProps {
     onRemove: () => void;
 }
 
-export const MediaPicker: React.FC<MediaPickerProps> = ({
-    mediaPath,
-    mediaType,
-    isBusy = false,
-    onPick,
-    onRemove,
-}) => {
+export function MediaPicker({ mediaPath, mediaType, isBusy = false, onPick, onRemove }: MediaPickerProps) {
     return (
-        <View style={styles.container}>
-            <View style={styles.fieldGroup}>
-                <Text style={styles.label}>Média (optionnel)</Text>
-                <ExerciseMedia mediaPath={mediaPath} mediaType={mediaType} style={styles.preview} />
-                <View style={styles.actionsRow}>
-                    <TouchableOpacity
-                        style={[styles.actionButton, styles.pickButton, isBusy && styles.disabledButton]}
+        <View style={styles.root}>
+            <SectionLabel>Média (optionnel)</SectionLabel>
+            <Surface style={styles.card}>
+                <ExerciseMedia mediaPath={mediaPath} mediaType={mediaType} fit="contain" style={styles.preview} />
+                <View style={styles.actions}>
+                    <SecondaryButton
+                        label={mediaPath ? 'Remplacer' : 'Choisir un média'}
                         onPress={onPick}
-                        disabled={isBusy}
-                    >
-                        {isBusy ? (
-                            <ActivityIndicator size="small" color={colors.background} />
-                        ) : (
-                            <Text style={styles.pickButtonText}>{mediaPath ? 'Remplacer le média' : 'Choisir un média'}</Text>
-                        )}
-                    </TouchableOpacity>
+                        loading={isBusy}
+                        style={styles.action}
+                    />
                     {mediaPath ? (
-                        <TouchableOpacity
-                            style={[styles.actionButton, styles.removeButton, isBusy && styles.disabledButton]}
-                            onPress={onRemove}
-                            disabled={isBusy}
-                        >
-                            <Text style={styles.removeButtonText}>Supprimer le média</Text>
-                        </TouchableOpacity>
+                        <SecondaryButton label="Retirer" onPress={onRemove} disabled={isBusy} style={styles.action} />
                     ) : null}
                 </View>
-                <Text style={styles.helperText}>Un seul média par exercice. Image ou vidéo, stockée localement sur l'appareil.</Text>
-            </View>
+            </Surface>
+            <Text style={styles.helper}>Un seul média par exercice, image ou vidéo, stocké sur l'appareil.</Text>
         </View>
     );
-};
+}
 
 const styles = StyleSheet.create({
-    container: {
-        width: '100%',
-    },
-    fieldGroup: {
-        marginBottom: 20,
-    },
-    preview: {
-        height: 220,
-        borderRadius: 14,
-        marginBottom: 12,
-    },
-    label: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: colors.textSecondary,
-        marginBottom: 8,
-    },
-    actionsRow: {
-        flexDirection: 'row',
-        gap: 12,
-        marginBottom: 10,
-    },
-    actionButton: {
-        flex: 1,
-        minHeight: 44,
-        borderRadius: 8,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-    },
-    pickButton: {
-        backgroundColor: colors.accentPrimary,
-    },
-    pickButtonText: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: colors.background,
-    },
-    removeButton: {
-        backgroundColor: colors.surface,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: colors.danger,
-    },
-    removeButtonText: {
-        fontSize: 13,
-        color: colors.danger,
-        fontWeight: '700',
-    },
-    disabledButton: {
-        opacity: 0.6,
-    },
-    helperText: {
-        fontSize: 12,
-        color: colors.textSecondary,
-        lineHeight: 18,
-    },
+    root: { gap: space.md },
+    card: { padding: space.sm, gap: space.sm },
+    preview: { height: 220, borderRadius: radius.sm },
+    actions: { flexDirection: 'row', gap: space.sm },
+    action: { flex: 1 },
+    helper: { ...type.caption, color: colors.text2 },
 });
