@@ -191,6 +191,7 @@ describe('Profil', () => {
             givenData(180, [latest, previous]);
             await renderProfile();
             fireEvent(screen.getByText('3 janvier'), 'longPress');
+            expect(screen.getByRole('header', { name: 'Supprimer la pesée ?' })).toBeOnTheScreen();
         }
 
         it('demande confirmation puis supprime', async () => {

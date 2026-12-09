@@ -198,6 +198,7 @@ describe('Éditeur de programme', () => {
             press('+ Exercice');
             fireEvent.press(screen.getByRole('radio', { name: /^Pompes/ }));
             fireEvent.changeText(screen.getByLabelText('Répétitions'), '10');
+            expect(screen.getByRole('header', { name: 'Ajouter un exercice' })).toBeOnTheScreen();
 
             press('Annuler');
             expect(screen.queryByRole('header', { name: 'Ajouter un exercice' })).toBeNull();

@@ -187,6 +187,7 @@ describe('Exercices', () => {
         async function longPress(name: string) {
             fireEvent(screen.getByRole('button', { name }), 'longPress');
             await act(async () => {});
+            expect(screen.getByRole('header', { name: "Supprimer l'exercice ?" })).toBeOnTheScreen();
         }
 
         it('confirme puis supprime un exercice inutilisé', async () => {
