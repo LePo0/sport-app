@@ -1,0 +1,44 @@
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Stepper } from '../Stepper';
+
+function renderStepper(props: Partial<React.ComponentProps<typeof Stepper>> = {}) {
+    const onDecrement = jest.fn();
+    const onIncrement = jest.fn();
+    render(
+        <Stepper
+            label="Tours"
+            value="3"
+            onDecrement={onDecrement}
+            onIncrement={onIncrement}
+            decrementLabel="Retirer un tour"
+            incrementLabel="Ajouter un tour"
+            {...props}
+        />
+    );
+    return { onDecrement, onIncrement };
+}
+
+describe('Stepper', () => {
+    it('affiche le libellé et la valeur', () => {
+        renderStepper();
+        expect(screen.getByText('Tours')).toBeOnTheScreen();
+        expect(screen.getByText('3')).toBeOnTheScreen();
+    });
+
+    it('appelle les callbacks via les boutons accessibles', () => {
+        const { onDecrement, onIncrement } = renderStepper();
+        fireEvent.press(screen.getByRole('button', { name: 'Ajouter un tour' }));
+        fireEvent.press(screen.getByRole('button', { name: 'Retirer un tour' }));
+        expect(onIncrement).toHaveBeenCalledTimes(1);
+        expect(onDecrement).toHaveBeenCalledTimes(1);
+    });
+
+    it('désactive le bouton moins quand canDecrement est faux', () => {
+        const { onDecrement } = renderStepper({ canDecrement: false });
+        const minus = screen.getByRole('button', { name: 'Retirer un tour' });
+        expect(minus).toBeDisabled();
+        fireEvent.press(minus);
+        expect(onDecrement).not.toHaveBeenCalled();
+    });
+});
