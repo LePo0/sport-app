@@ -188,6 +188,7 @@ describe('Mise en page racine', () => {
             ["l'éditeur de programme", '/programs/p1'],
             ['le lecteur de séance', '/programs/play/p1'],
             ["la fiche d'exercice", '/exercises/e1'],
+            ['le détail de séance', '/sessions/s1'],
         ])('est masquée sur %s', (_, path) => {
             given();
             renderApp();

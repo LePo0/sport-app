@@ -51,10 +51,11 @@ function AppTabs() {
             />
             <Tabs.Screen
                 name="sessions"
-                options={{
+                options={({ route }) => ({
                     title: 'Séances',
+                    tabBarStyle: hideTabBarOnPushed(route),
                     tabBarIcon: ({ color, size }) => <Icon name="calendar" size={size} color={color} strokeWidth={1.8} />,
-                }}
+                })}
             />
             <Tabs.Screen
                 name="profile"
