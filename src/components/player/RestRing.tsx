@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { colors } from '../../theme/colors';
 import { glow } from '../../theme/glow';
@@ -14,12 +14,39 @@ interface RestRingProps {
 }
 
 const STROKE = 8;
+const TICK_MS = 1000;
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const ratio = (seconds: number, total: number) => (total > 0 ? Math.min(1, Math.max(0, seconds / total)) : 0);
 
 // Anneau de compte à rebours ambre : l'élément lumineux de l'écran de repos
 export function RestRing({ label, remainingSeconds, totalSeconds, size = 250 }: RestRingProps) {
     const r = (size - STROKE) / 2;
     const circumference = 2 * Math.PI * r;
-    const progress = totalSeconds > 0 ? Math.min(1, Math.max(0, remainingSeconds / totalSeconds)) : 0;
+
+    // L'anneau se vide en continu : à chaque seconde affichée, il glisse linéairement
+    // jusqu'à la valeur de la seconde suivante, qu'il atteint au moment du tic
+    const progress = useRef(new Animated.Value(ratio(remainingSeconds, totalSeconds))).current;
+    const previousRef = useRef({ remainingSeconds, totalSeconds });
+
+    useEffect(() => {
+        const previous = previousRef.current;
+        previousRef.current = { remainingSeconds, totalSeconds };
+        // Nouveau compte à rebours (autre durée, ou temps qui remonte) : repart du plein
+        if (totalSeconds !== previous.totalSeconds || remainingSeconds > previous.remainingSeconds) {
+            progress.setValue(ratio(remainingSeconds, totalSeconds));
+        }
+        const animation = Animated.timing(progress, {
+            toValue: ratio(remainingSeconds - 1, totalSeconds),
+            duration: remainingSeconds > 0 ? TICK_MS : 0,
+            easing: Easing.linear,
+            useNativeDriver: false,
+        });
+        animation.start();
+        return () => animation.stop();
+    }, [remainingSeconds, totalSeconds, progress]);
+
+    const strokeDashoffset = progress.interpolate({ inputRange: [0, 1], outputRange: [circumference, 0] });
 
     return (
         <View
@@ -30,7 +57,7 @@ export function RestRing({ label, remainingSeconds, totalSeconds, size = 250 }: 
         >
             <Svg width={size} height={size} style={styles.svg}>
                 <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.surface2} strokeWidth={STROKE} fill="none" />
-                <Circle
+                <AnimatedCircle
                     cx={size / 2}
                     cy={size / 2}
                     r={r}
@@ -39,7 +66,7 @@ export function RestRing({ label, remainingSeconds, totalSeconds, size = 250 }: 
                     fill="none"
                     strokeLinecap="round"
                     strokeDasharray={`${circumference} ${circumference}`}
-                    strokeDashoffset={circumference * (1 - progress)}
+                    strokeDashoffset={strokeDashoffset}
                 />
             </Svg>
             <Text style={styles.label}>{label}</Text>
@@ -55,5 +82,6 @@ const styles = StyleSheet.create({
     // Départ en haut, sens horaire
     svg: { position: 'absolute', transform: [{ rotate: '-90deg' }] },
     label: { ...type.sectionLabel, fontSize: 13, color: colors.rest },
-    time: { ...type.displayM, color: colors.text, maxWidth: '80%', textAlign: 'center' },
+    // Chiffres à chasse fixe : le compte à rebours ne bouge pas d'une seconde à l'autre
+    time: { ...type.displayM, fontVariant: ['tabular-nums'], color: colors.text, maxWidth: '80%', textAlign: 'center' },
 });

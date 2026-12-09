@@ -92,6 +92,8 @@ describe('Lecteur de séance', () => {
         expect(screen.getByText('0:45')).toBeOnTheScreen();
         await act(() => jest.advanceTimersByTime(3000));
         expect(screen.getByText('0:42')).toBeOnTheScreen();
+        // Chiffres de largeur fixe : le chrono ne se décale pas d'une seconde à l'autre
+        expect(screen.getByText('0:42')).toHaveStyle({ fontVariant: ['tabular-nums'] });
     });
 
     describe('fin de séance', () => {

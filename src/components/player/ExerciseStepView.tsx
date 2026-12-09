@@ -102,7 +102,8 @@ const styles = StyleSheet.create({
     center: { flex: 1, alignItems: 'center', paddingTop: space.sm },
     centerNoMedia: { justifyContent: 'center' },
     name: { ...type.exerciseTitle, color: colors.text, textAlign: 'center' },
-    value: { ...type.displayXL, letterSpacing: -3, color: colors.text, marginTop: space.sm, textAlign: 'center' },
+    // Chiffres à chasse fixe : le chrono ne bouge pas d'une seconde à l'autre
+    value: { ...type.displayXL, fontVariant: ['tabular-nums'], letterSpacing: -3, color: colors.text, marginTop: space.sm, textAlign: 'center' },
     legend: { fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 20, color: colors.text2, textAlign: 'center' },
     legendSpaced: { marginTop: space.md },
     bottom: { gap: 14, paddingBottom: space.xxxl },
