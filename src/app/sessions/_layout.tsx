@@ -1,29 +1,12 @@
 import { Stack } from 'expo-router';
 import { colors } from '../../theme/colors';
 
-const headerTheme = {
-    headerStyle: { backgroundColor: colors.background },
-    headerTintColor: colors.accentPrimary,
-    headerTitleStyle: { fontSize: 18, fontWeight: '600' as const, color: colors.textPrimary },
-    headerShadowVisible: false,
-};
-
+// Chaque écran dessine son propre en-tête (titre, retour)
 export default function SessionsLayout() {
     return (
-        <Stack screenOptions={{ headerShown: true, headerBackVisible: true, ...headerTheme }}>
-            <Stack.Screen
-                name="index"
-                options={{
-                    title: 'Séances',
-                    headerShown: false,
-                }}
-            />
-            <Stack.Screen
-                name="[id]"
-                options={{
-                    title: 'Séance',
-                }}
-            />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+            <Stack.Screen name="index" options={{ title: 'Séances' }} />
+            <Stack.Screen name="[id]" options={{ title: 'Séance' }} />
         </Stack>
     );
 }

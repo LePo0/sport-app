@@ -1,17 +1,53 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { colors } from '../../theme/colors';
+import { type } from '../../theme/typography';
+import { space } from '../../theme/layout';
 import { getSessionDetail, getSessionSteps } from '../../db/queries/sessionDao';
 import { getStepsForProgram } from '../../db/queries/programStepDao';
-import { ListCard } from '../../components/ui/ListCard';
 import { StepType } from '../../types/enums';
 import { Session, SessionStep } from '../../types/session';
 import { StepWithExercise } from '../../types/program';
+import { formatClock, formatSeconds } from '../../services/format';
+import { Screen } from '../../components/ui/Screen';
+import { IconButton } from '../../components/ui/IconButton';
+import { SectionLabel } from '../../components/ui/SectionLabel';
+import { Stat } from '../../components/ui/Stat';
+import { StepRow, RestRow } from '../../components/ui/StepRow';
+
+type SessionDetail = Awaited<ReturnType<typeof getSessionDetail>>;
+
+/** Champs communs au snapshot (SessionStep) et aux étapes actuelles du programme. */
+interface StepLike {
+    stepType: StepType;
+    exerciseName: string | null;
+    sets: number | null;
+    reps: number | null;
+    durationSeconds: number | null;
+    restAfterSetSeconds: number | null;
+    restAfterExerciseSeconds: number | null;
+}
+
+function formatSessionDate(timestamp: number): string {
+    const date = new Date(timestamp);
+    const day = date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const time = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    return `${day} · ${time}`;
+}
+
+// Répétitions totales jouées : reps × séries × tours (même calcul que l'écran de fin)
+function totalReps(steps: SessionStep[], rounds: number): number {
+    return steps.reduce(
+        (sum, step) => sum + (step.stepType === StepType.EXERCISE && step.reps !== null ? step.reps * (step.sets ?? 1) : 0),
+        0
+    ) * rounds;
+}
 
 export default function SessionDetailScreen() {
     const { id } = useLocalSearchParams<{ id?: string }>();
-    const [session, setSession] = useState<Session | null>(null);
+    const router = useRouter();
+    const [session, setSession] = useState<SessionDetail>(null);
     const [playedSteps, setPlayedSteps] = useState<SessionStep[]>([]);
     const [programCurrentSteps, setProgramCurrentSteps] = useState<StepWithExercise[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -23,10 +59,7 @@ export default function SessionDetailScreen() {
             if (!id) return;
             try {
                 const [sessionData, stepsData] = await Promise.all([getSessionDetail(id), getSessionSteps(id)]);
-
-                const currentStepsData = sessionData
-                    ? await getStepsForProgram(sessionData.programId)
-                    : [];
+                const currentStepsData = sessionData ? await getStepsForProgram(sessionData.programId) : [];
 
                 if (!isMounted) return;
                 setSession(sessionData);
@@ -38,127 +71,119 @@ export default function SessionDetailScreen() {
         }
 
         load().catch(console.error);
-
         return () => {
             isMounted = false;
         };
     }, [id]);
 
-    function formatDuration(totalSeconds: number): string {
-        const hours = Math.floor(totalSeconds / 3600);
-        const minutes = Math.floor((totalSeconds % 3600) / 60);
-        const seconds = totalSeconds % 60;
-        if (hours > 0) {
-            return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-        }
-        return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-    }
-
-    function formatDate(timestamp: number): string {
-        return new Date(timestamp).toLocaleString('fr-FR');
-    }
+    const back = (
+        <View style={s.nav}>
+            <IconButton icon="back" variant="ghost" iconSize={22} onPress={() => router.back()} accessibilityLabel="Retour" />
+        </View>
+    );
 
     if (isLoading) {
         return (
-            <View style={s.centerContainer}>
-                <ActivityIndicator size="large" color={colors.accentPrimary} />
-                <Text style={s.loadingText}>Chargement de la séance...</Text>
-            </View>
+            <Screen>
+                {back}
+                <ActivityIndicator color={colors.accent} style={s.loader} />
+            </Screen>
         );
     }
 
     if (!session) {
         return (
-            <View style={s.centerContainer}>
+            <Screen>
+                {back}
                 <Text style={s.title}>Séance introuvable</Text>
-            </View>
+            </Screen>
         );
     }
 
     return (
-        <ScrollView style={s.container} contentContainerStyle={s.content}>
-            <Text style={s.sectionTitle}>Séance</Text>
-            <ListCard>
-                <Text style={s.programName}>{session.programName}</Text>
-                <Text style={s.meta}>{formatDate(session.date)}</Text>
-                <Text style={s.duration}>{formatDuration(session.totalDurationSeconds)}</Text>
-                <Text style={s.meta}>{session.rounds} tour{session.rounds > 1 ? 's' : ''}{session.restBetweenRoundsSeconds > 0 ? ` • repos entre tours ${session.restBetweenRoundsSeconds}s` : ''}</Text>
-            </ListCard>
+        <Screen scroll gap={22}>
+            {back}
 
-            <Text style={s.sectionTitle}>Étapes jouées</Text>
-            {playedSteps.map((step) => (
-                <ListCard key={step.id}>
-                    {step.stepType === StepType.REST ? (
-                        <>
-                            <Text style={s.stepName}>Pause</Text>
-                            <Text style={s.stepDetail}>{step.durationSeconds ?? '?'} s</Text>
-                        </>
-                    ) : (
-                        <>
-                            <Text style={s.stepName}>{step.exerciseName ?? 'Exercice supprimé'}</Text>
-                            <Text style={s.stepDetail}>
-                                {step.reps !== null
-                                    ? `${step.sets ?? '?'} × ${step.reps ?? '?'} rép.`
-                                    : `${step.durationSeconds ?? '?'} s`}
-                            </Text>
-                            {(!!step.restAfterSetSeconds || !!step.restAfterExerciseSeconds) && (
-                                <Text style={s.stepDetail}>
-                                    {step.restAfterSetSeconds ? `Repos série ${step.restAfterSetSeconds}s` : null}
-                                    {step.restAfterSetSeconds && step.restAfterExerciseSeconds ? ' • ' : null}
-                                    {step.restAfterExerciseSeconds ? `Repos exercice ${step.restAfterExerciseSeconds}s` : null}
-                                </Text>
-                            )}
-                        </>
-                    )}
-                </ListCard>
-            ))}
+            <View style={s.head}>
+                <SectionLabel>{formatSessionDate(session.date)}</SectionLabel>
+                <Text style={s.title}>{session.programName}</Text>
+                {session.restBetweenRoundsSeconds > 0 ? (
+                    <Text style={s.meta}>Repos entre tours {formatSeconds(session.restBetweenRoundsSeconds)}</Text>
+                ) : null}
+            </View>
 
-            <Text style={s.sectionTitle}>Structure actuelle du programme</Text>
-            <Text style={s.sectionHint}>
-                Cette section reflète la version actuelle du programme, pas forcément
-                celle jouée lors de cette séance.
-            </Text>
-            {programCurrentSteps.map((step) => (
-                <ListCard key={step.id}>
-                    {step.stepType === StepType.REST ? (
-                        <>
-                            <Text style={s.stepName}>Pause</Text>
-                            <Text style={s.stepDetail}>{step.durationSeconds ?? '?'} s</Text>
-                        </>
-                    ) : (
-                        <>
-                            <Text style={s.stepName}>{step.exerciseName ?? 'Exercice supprimé'}</Text>
-                            <Text style={s.stepDetail}>
-                                {step.reps !== null
-                                    ? `${step.sets ?? '?'} × ${step.reps ?? '?'} rép.`
-                                    : `${step.durationSeconds ?? '?'} s`}
-                            </Text>
-                            {(step.restAfterSetSeconds > 0 || step.restAfterExerciseSeconds > 0) && (
-                                <Text style={s.stepDetail}>
-                                    {step.restAfterSetSeconds > 0 ? `Repos série ${step.restAfterSetSeconds}s` : null}
-                                    {step.restAfterSetSeconds > 0 && step.restAfterExerciseSeconds > 0 ? ' • ' : null}
-                                    {step.restAfterExerciseSeconds > 0 ? `Repos exercice ${step.restAfterExerciseSeconds}s` : null}
-                                </Text>
-                            )}
-                        </>
-                    )}
-                </ListCard>
-            ))}
-        </ScrollView>
+            <View style={s.stats}>
+                <Stat value={formatClock(session.totalDurationSeconds)} label="durée" />
+                <Stat value={session.rounds} label={session.rounds > 1 ? 'tours' : 'tour'} />
+                <Stat value={totalReps(playedSteps, session.rounds)} label="répétitions" />
+            </View>
+
+            <View style={s.section}>
+                <SectionLabel>Séquence jouée</SectionLabel>
+                <StepList steps={playedSteps} keyOf={(step) => String(step.id)} />
+            </View>
+
+            {programCurrentSteps.length > 0 ? (
+                <View style={s.section}>
+                    <SectionLabel>Structure actuelle du programme</SectionLabel>
+                    <Text style={s.meta}>
+                        Version actuelle du programme, pas forcément celle jouée lors de cette séance.
+                    </Text>
+                    <StepList steps={programCurrentSteps} keyOf={(step) => step.id} />
+                </View>
+            ) : null}
+        </Screen>
     );
 }
 
+// Étapes numérotées, repos après exercice en ligne ambre entre deux étapes
+function StepList<T extends StepLike>({ steps, keyOf }: { steps: T[]; keyOf: (step: T) => string }) {
+    if (steps.length === 0) return <Text style={s.meta}>Aucune étape.</Text>;
+
+    return (
+        <View>
+            {steps.map((step, index) => {
+                const isLast = index === steps.length - 1;
+                const restAfter = step.stepType === StepType.EXERCISE ? step.restAfterExerciseSeconds ?? 0 : 0;
+                return (
+                    <View key={keyOf(step)}>
+                        <StepRow index={index + 1} {...describeStep(step)} />
+                        {!isLast && restAfter > 0 ? (
+                            <RestRow label={`Repos ${formatSeconds(restAfter)}`} />
+                        ) : (
+                            <View style={s.stepGap} />
+                        )}
+                    </View>
+                );
+            })}
+        </View>
+    );
+}
+
+function describeStep(step: StepLike): { name: string; value: string; unit: string; detail?: string } {
+    if (step.stepType !== StepType.EXERCISE) {
+        return { name: 'Pause', value: String(step.durationSeconds ?? '?'), unit: 's' };
+    }
+    const isReps = step.reps !== null;
+    const details: string[] = [];
+    if ((step.sets ?? 1) > 1) details.push(`${step.sets} séries`);
+    if (step.restAfterSetSeconds) details.push(`repos ${formatSeconds(step.restAfterSetSeconds)} entre séries`);
+
+    return {
+        name: step.exerciseName ?? 'Exercice supprimé',
+        value: String((isReps ? step.reps : step.durationSeconds) ?? '?'),
+        unit: isReps ? 'rép.' : 's',
+        detail: details.length > 0 ? details.join(' · ') : undefined,
+    };
+}
+
 const s = StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.background },
-    content: { padding: 16, paddingBottom: 48 },
-    centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background, paddingHorizontal: 16 },
-    loadingText: { marginTop: 12, fontSize: 14, color: colors.textSecondary },
-    title: { color: colors.textPrimary, fontSize: 22, fontWeight: '700' },
-    sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.accentPrimary, marginTop: 8, marginBottom: 12 },
-    sectionHint: { color: colors.textSecondary, fontSize: 12, marginBottom: 8 },
-    programName: { color: colors.textPrimary, fontSize: 18, fontWeight: '700', marginBottom: 8 },
-    meta: { color: colors.textSecondary, fontSize: 13, marginBottom: 8 },
-    duration: { color: colors.accentPrimary, fontSize: 28, fontWeight: '700' },
-    stepName: { color: colors.textPrimary, fontSize: 15, fontWeight: '700', marginBottom: 4 },
-    stepDetail: { color: colors.textSecondary, fontSize: 12 },
+    nav: { flexDirection: 'row', marginHorizontal: -10, marginBottom: -6 },
+    loader: { marginTop: space.xxxl },
+    head: { gap: space.sm },
+    title: { ...type.screenTitle, color: colors.text },
+    meta: { ...type.meta, color: colors.text2 },
+    stats: { flexDirection: 'row', gap: space.sm },
+    section: { gap: 10 },
+    stepGap: { height: space.sm },
 });
