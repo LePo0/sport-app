@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, BackHandler, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAudioPlayer } from 'expo-audio';
 import { colors } from '../../../theme/colors';
 import { type } from '../../../theme/typography';
@@ -156,6 +156,20 @@ export default function ProgramPlayerScreen() {
     const elapsedSeconds = useMemo(
         () => Math.round((Date.now() - sessionStartTimeRef.current) / 1000),
         [currentIndex, isSequenceFinished, isSavingSession]
+    );
+
+    // Bouton retour Android : même confirmation que le bouton fermer (pas de sortie silencieuse).
+    // Sans séquence (chargement, programme vide ou introuvable), le retour reste normal.
+    const hasSequence = sequence.length > 0;
+    useFocusEffect(
+        useCallback(() => {
+            if (!hasSequence) return;
+            const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+                if (!isSavingSession) setIsQuitDialogVisible(true);
+                return true; // consommé : la navigation par défaut n'a pas lieu
+            });
+            return () => subscription.remove();
+        }, [hasSequence, isSavingSession])
     );
 
     function clearTimer() {
