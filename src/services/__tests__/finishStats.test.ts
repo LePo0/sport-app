@@ -1,27 +1,7 @@
 import { computeFinishStats } from '../finishStats';
 import { buildPlayerSequence, buildRoundActions } from '../programSequence';
-import { StepWithExercise } from '../../types/program';
-import { MetricType, StepType } from '../../types/enums';
-
-function makeStep(overrides: Partial<StepWithExercise> = {}): StepWithExercise {
-    return {
-        id: 'step',
-        programId: 'program',
-        stepType: StepType.EXERCISE,
-        exerciseId: 'exercise',
-        orderIndex: 0,
-        sets: 1,
-        reps: 10,
-        durationSeconds: null,
-        restAfterSetSeconds: 30,
-        restAfterExerciseSeconds: 60,
-        exerciseName: 'Exercice',
-        exerciseMetricType: MetricType.REPS,
-        mediaPath: null,
-        mediaType: null,
-        ...overrides,
-    };
-}
+import { MetricType } from '../../types/enums';
+import { makeStep } from '../../test-utils/factories';
 
 const pompes = makeStep({ id: 'a', exerciseName: 'Pompes', sets: 3, reps: 12 });
 const squats = makeStep({ id: 'b', exerciseName: 'Squats', sets: 2, reps: 15 });

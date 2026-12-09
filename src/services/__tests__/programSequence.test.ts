@@ -1,26 +1,6 @@
 import { buildPlayerSequence, buildRoundActions, PlayerAction } from '../programSequence';
-import { StepWithExercise } from '../../types/program';
-import { MetricType, StepType } from '../../types/enums';
-
-function makeStep(overrides: Partial<StepWithExercise> = {}): StepWithExercise {
-    return {
-        id: 'step',
-        programId: 'program',
-        stepType: StepType.EXERCISE,
-        exerciseId: 'exercise',
-        orderIndex: 0,
-        sets: 1,
-        reps: 10,
-        durationSeconds: null,
-        restAfterSetSeconds: 0,
-        restAfterExerciseSeconds: 0,
-        exerciseName: 'Exercice',
-        exerciseMetricType: MetricType.REPS,
-        mediaPath: null,
-        mediaType: null,
-        ...overrides,
-    };
-}
+import { MetricType } from '../../types/enums';
+import { makeStep } from '../../test-utils/factories';
 
 /** Résumé compact d'une séquence : « Pompes#1 », « rest:set:30 »… */
 function summarize(actions: PlayerAction[]): string[] {
