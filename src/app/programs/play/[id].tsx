@@ -386,6 +386,7 @@ export default function ProgramPlayerScreen() {
     } else if (currentAction?.kind === 'exercise-set') {
         body = (
             <ExerciseStepView
+                key={currentIndex}
                 action={currentAction}
                 remainingSeconds={remainingSeconds}
                 next={describeNext(sequence, currentIndex)}

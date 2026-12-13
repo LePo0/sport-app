@@ -4,6 +4,7 @@ import { programs, sessionSteps, sessions } from '../schema';
 import { StepType } from '../../types/enums';
 import { SessionStep } from '../../types/session';
 import { computeWeekStreak } from '../../services/weekStreak';
+import { computeExerciseDayTotals, ExerciseDayTotal } from '../../services/dailyTotals';
 
 export interface SessionStepInput {
     stepType: StepType;
@@ -146,6 +147,28 @@ export async function getSessionsForDate(date: string): Promise<SessionForDateIt
         .all();
 
     return rows;
+}
+
+// Total par exercice des séances d'une journée (« 135 pompes », « 4 min de gainage »)
+export async function getExerciseTotalsForDate(date: string): Promise<ExerciseDayTotal[]> {
+    const rows = await db
+        .select({
+            exerciseName: sessionSteps.exerciseName,
+            sets: sessionSteps.sets,
+            reps: sessionSteps.reps,
+            durationSeconds: sessionSteps.durationSeconds,
+            rounds: sessions.rounds,
+        })
+        .from(sessionSteps)
+        .innerJoin(sessions, eq(sessions.id, sessionSteps.sessionId))
+        .where(
+            sql`strftime('%Y-%m-%d', ${sessions.date} / 1000, 'unixepoch', 'localtime') = ${date}
+                and ${sessionSteps.stepType} = ${StepType.EXERCISE}`
+        )
+        .orderBy(asc(sessions.date), asc(sessionSteps.orderIndex))
+        .all();
+
+    return computeExerciseDayTotals(rows);
 }
 
 // Stats d'en-tête de l'écran Séances : séances et temps total du mois en cours
