@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors } from '../../theme/colors';
 import { fonts, type } from '../../theme/typography';
@@ -29,6 +29,8 @@ export function ExerciseStepView({ action, remainingSeconds, next, onNext }: Exe
     const isTimed = step.exerciseMetricType === MetricType.TIME;
     const hasMedia = !!step.mediaPath;
     const setLabel = `série ${setIndex + 1} sur ${totalSets}`;
+    // Série en répétitions : chronomètre qui démarre avec la série (le parent remonte la vue à chaque série)
+    const stopwatchSeconds = useStopwatch(!isTimed && !!step.exerciseName);
 
     return (
         <View style={styles.root}>
@@ -57,6 +59,16 @@ export function ExerciseStepView({ action, remainingSeconds, next, onNext }: Exe
                         <Text style={styles.legend}>
                             {isTimed ? 'restant' : 'répétitions'} · {setLabel}
                         </Text>
+                        {stopwatchSeconds !== null ? (
+                            <View
+                                style={styles.stopwatch}
+                                accessible
+                                accessibilityLabel={`Chronomètre ${formatClock(stopwatchSeconds)}`}
+                            >
+                                <Text style={styles.stopwatchValue}>{formatClock(stopwatchSeconds)}</Text>
+                                <Text style={styles.stopwatchLabel}>chrono</Text>
+                            </View>
+                        ) : null}
                     </>
                 ) : (
                     <>
@@ -74,6 +86,20 @@ export function ExerciseStepView({ action, remainingSeconds, next, onNext }: Exe
             </View>
         </View>
     );
+}
+
+// Secondes écoulées depuis le montage ; null si désactivé
+function useStopwatch(enabled: boolean): number | null {
+    const [seconds, setSeconds] = useState(0);
+    useEffect(() => {
+        if (!enabled) return;
+        const startedAt = Date.now();
+        setSeconds(0);
+        // Calculé depuis l'heure de départ : pas de dérive si un tick est retardé
+        const interval = setInterval(() => setSeconds(Math.floor((Date.now() - startedAt) / 1000)), 250);
+        return () => clearInterval(interval);
+    }, [enabled]);
+    return enabled ? seconds : null;
 }
 
 function NextLine({ next }: { next: NextInfo | null }) {
@@ -106,6 +132,18 @@ const styles = StyleSheet.create({
     value: { ...type.displayXL, fontVariant: ['tabular-nums'], letterSpacing: -3, color: colors.text, marginTop: space.sm, textAlign: 'center' },
     legend: { fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 20, color: colors.text2, textAlign: 'center' },
     legendSpaced: { marginTop: space.md },
+    stopwatch: {
+        flexDirection: 'row',
+        alignItems: 'baseline',
+        gap: space.sm,
+        marginTop: space.lg,
+        paddingVertical: space.sm,
+        paddingHorizontal: space.lg,
+        borderRadius: 999,
+        backgroundColor: colors.surface,
+    },
+    stopwatchValue: { ...type.stat, fontVariant: ['tabular-nums'], color: colors.accent },
+    stopwatchLabel: { ...type.meta, color: colors.text2 },
     bottom: { gap: 14, paddingBottom: space.xxxl },
     nextRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
     next: { ...type.meta, color: colors.text2, flexShrink: 1 },

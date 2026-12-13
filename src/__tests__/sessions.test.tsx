@@ -5,23 +5,28 @@ import SessionsLayout from '../app/sessions/_layout';
 import SessionsScreen from '../app/sessions/index';
 import {
     getCurrentMonthStats,
+    getExerciseTotalsForDate,
     getSessionDates,
     getSessionsForDate,
     getWeekStreak,
     SessionForDateItem,
 } from '../db/queries/sessionDao';
+import { ExerciseDayTotal } from '../services/dailyTotals';
+import { MetricType } from '../types/enums';
 
 jest.mock('../db/queries/sessionDao', () => ({
     getSessionDates: jest.fn(),
     getCurrentMonthStats: jest.fn(),
     getWeekStreak: jest.fn(),
     getSessionsForDate: jest.fn(),
+    getExerciseTotalsForDate: jest.fn(),
 }));
 
 const mockGetDates = jest.mocked(getSessionDates);
 const mockGetMonthStats = jest.mocked(getCurrentMonthStats);
 const mockGetStreak = jest.mocked(getWeekStreak);
 const mockGetSessionsForDate = jest.mocked(getSessionsForDate);
+const mockGetTotalsForDate = jest.mocked(getExerciseTotalsForDate);
 
 const hautDuCorps: SessionForDateItem = {
     id: 's1',
@@ -46,7 +51,9 @@ function givenSessions({
     byDate = { '2024-01-03': [jambes], '2024-01-10': [hautDuCorps] } as Record<string, SessionForDateItem[]>,
     month = { count: 2, totalSeconds: 2437 },
     streak = 2,
+    totalsByDate = {} as Record<string, ExerciseDayTotal[]>,
 } = {}) {
+    mockGetTotalsForDate.mockImplementation(async (date) => totalsByDate[date] ?? []);
     mockGetDates.mockResolvedValue(dates);
     mockGetMonthStats.mockResolvedValue(month);
     mockGetStreak.mockResolvedValue(streak);
@@ -211,6 +218,40 @@ describe('Séances', () => {
             expect(mockGetSessionsForDate).not.toHaveBeenCalledWith('2024-01-10');
             expect(screen.getByText('mercredi 3 janvier')).toBeOnTheScreen();
             expect(screen.getByText('50 min')).toBeOnTheScreen();
+        });
+    });
+
+    describe('total du jour', () => {
+        const pompes: ExerciseDayTotal = {
+            exerciseName: 'Pompes',
+            metricType: MetricType.REPS,
+            total: 135,
+            breakdown: [{ sets: 5, value: 12 }, { sets: 5, value: 15 }],
+        };
+        const gainage: ExerciseDayTotal = {
+            exerciseName: 'Gainage',
+            metricType: MetricType.TIME,
+            total: 270,
+            breakdown: [{ sets: 6, value: 45 }],
+        };
+
+        it('affiche le total de répétitions et de temps par exercice', async () => {
+            givenSessions({ totalsByDate: { '2024-01-10': [pompes, gainage] } });
+            await openSessions();
+
+            expect(mockGetTotalsForDate).toHaveBeenCalledWith('2024-01-10');
+            expect(screen.getByText('Total du jour')).toBeOnTheScreen();
+            expect(screen.getByLabelText('Pompes : 135 répétitions au total (5 × 12 + 5 × 15)')).toBeOnTheScreen();
+            expect(screen.getByLabelText('Gainage : 4 min au total (6 × 45 s)')).toBeOnTheScreen();
+        });
+
+        it('suit le jour sélectionné et disparaît sans séance', async () => {
+            givenSessions({ totalsByDate: { '2024-01-10': [pompes] } });
+            await openSessions();
+
+            await pressDay('3, séance');
+            await flush();
+            expect(screen.queryByText('Total du jour')).toBeNull();
         });
     });
 });

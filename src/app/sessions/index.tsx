@@ -8,12 +8,15 @@ import { fonts, type } from '../../theme/typography';
 import { radius, space } from '../../theme/layout';
 import {
     getCurrentMonthStats,
+    getExerciseTotalsForDate,
     getSessionDates,
     getSessionsForDate,
     getWeekStreak,
     SessionForDateItem,
 } from '../../db/queries/sessionDao';
-import { formatClock, formatDurationShort } from '../../services/format';
+import { formatClock, formatDurationShort, formatSeconds } from '../../services/format';
+import { ExerciseDayTotal } from '../../services/dailyTotals';
+import { MetricType } from '../../types/enums';
 import { Screen } from '../../components/ui/Screen';
 import { ScreenTitle } from '../../components/ui/ScreenTitle';
 import { SectionLabel } from '../../components/ui/SectionLabel';
@@ -54,6 +57,7 @@ export default function SessionsScreen() {
     const [stats, setStats] = useState<MonthStats>({ count: 0, totalSeconds: 0, streak: 0 });
     const [selectedDate, setSelectedDate] = useState<string | null>(null);
     const [sessionsForDay, setSessionsForDay] = useState<SessionForDateItem[]>([]);
+    const [totalsForDay, setTotalsForDay] = useState<ExerciseDayTotal[]>([]);
     const [isLoadingDay, setIsLoadingDay] = useState(false);
 
     const selectedDateRef = useRef<string | null>(null);
@@ -63,7 +67,14 @@ export default function SessionsScreen() {
         setSelectedDate(dateString);
         setIsLoadingDay(true);
         try {
-            setSessionsForDay(await getSessionsForDate(dateString));
+            const [daySessions, dayTotals] = await Promise.all([
+                getSessionsForDate(dateString),
+                getExerciseTotalsForDate(dateString),
+            ]);
+            // Un autre jour a pu être choisi pendant le chargement
+            if (selectedDateRef.current !== dateString) return;
+            setSessionsForDay(daySessions);
+            setTotalsForDay(dayTotals);
         } finally {
             setIsLoadingDay(false);
         }
@@ -151,9 +162,46 @@ export default function SessionsScreen() {
                             </Pressable>
                         ))
                     )}
+                    {!isLoadingDay && totalsForDay.length > 0 ? <DayTotals totals={totalsForDay} /> : null}
                 </View>
             ) : null}
         </Screen>
+    );
+}
+
+const formatBreakdownValue = (total: ExerciseDayTotal, value: number) =>
+    total.metricType === MetricType.REPS ? String(value) : formatSeconds(value);
+
+// Total du jour par exercice : « Pompes · 5 × 12 + 5 × 15 → 135 rép. »
+function DayTotals({ totals }: { totals: ExerciseDayTotal[] }) {
+    return (
+        <Surface style={s.totals}>
+            <SectionLabel>Total du jour</SectionLabel>
+            {totals.map((total) => {
+                const isReps = total.metricType === MetricType.REPS;
+                const value = isReps ? String(total.total) : formatDurationShort(total.total);
+                const detail = total.breakdown
+                    .map((part) => `${part.sets} × ${formatBreakdownValue(total, part.value)}`)
+                    .join(' + ');
+                return (
+                    <View
+                        key={`${total.metricType}:${total.exerciseName}`}
+                        style={s.totalRow}
+                        accessible
+                        accessibilityLabel={`${total.exerciseName} : ${isReps ? `${total.total} répétitions` : value} au total (${detail})`}
+                    >
+                        <View style={s.totalBody}>
+                            <Text style={s.totalName} numberOfLines={1}>{total.exerciseName}</Text>
+                            <Text style={s.meta}>{detail}</Text>
+                        </View>
+                        <Text style={s.totalValue}>
+                            {value}
+                            {isReps ? <Text style={s.totalUnit}> rép.</Text> : null}
+                        </Text>
+                    </View>
+                );
+            })}
+        </Surface>
     );
 }
 
@@ -294,4 +342,10 @@ const s = StyleSheet.create({
     sessionName: { ...type.cardTitle, color: colors.text },
     meta: { ...type.meta, color: colors.text2 },
     sessionTime: { ...type.stat, color: colors.text },
+    totals: { gap: space.md, paddingVertical: space.lg, paddingHorizontal: 18 },
+    totalRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+    totalBody: { flex: 1, gap: 2 },
+    totalName: { ...type.bodyMedium, color: colors.text },
+    totalValue: { ...type.number, fontVariant: ['tabular-nums'], color: colors.text },
+    totalUnit: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.text2 },
 });

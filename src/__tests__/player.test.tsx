@@ -69,6 +69,26 @@ describe('Lecteur de séance', () => {
         expect(screen.getByText('répétitions · série 1 sur 3')).toBeOnTheScreen();
     });
 
+    it('affiche un chronomètre pendant une série en répétitions, remis à zéro à chaque série', async () => {
+        givenProgram([makeStep({ exerciseName: 'Pompes', reps: 12, sets: 2, restAfterSetSeconds: 0 })]);
+        await openPlayer();
+
+        expect(screen.getByLabelText('Chronomètre 0:00')).toBeOnTheScreen();
+        await act(() => jest.advanceTimersByTime(23000));
+        expect(screen.getByLabelText('Chronomètre 0:23')).toBeOnTheScreen();
+
+        await press('Suivant');
+        await press('Passer');
+        expect(screen.getByText('répétitions · série 2 sur 2')).toBeOnTheScreen();
+        expect(screen.getByLabelText('Chronomètre 0:00')).toBeOnTheScreen();
+    });
+
+    it("n'affiche pas de chronomètre pour un exercice chronométré", async () => {
+        givenProgram([makeStep({ exerciseName: 'Gainage', exerciseMetricType: MetricType.TIME, reps: null, durationSeconds: 30 })]);
+        await openPlayer();
+        expect(screen.queryByLabelText(/Chronomètre/)).toBeNull();
+    });
+
     it('enchaîne repos entre séries, placement puis série suivante', async () => {
         givenProgram([makeStep({ exerciseName: 'Pompes', sets: 2, restAfterSetSeconds: 20 })]);
         await openPlayer();
