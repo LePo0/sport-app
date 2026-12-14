@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Modal, View, Text, TextInput, Pressable, FlatList, StyleSheet } from 'react-native';
+import { KeyboardAvoidingView, Modal, View, Text, TextInput, Pressable, FlatList, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Exercise } from '../types/exercise';
 import { StepWithExercise } from '../types/program';
@@ -84,7 +84,8 @@ export function AddExerciseStepModal({ visible, exercises, onAdd, onCancel, init
 
     return (
         <Modal transparent animationType="slide" visible={visible} onRequestClose={onCancel} statusBarTranslucent>
-            <View style={s.overlay}>
+            {/* Android est edge-to-edge : la fenêtre ne se réduit plus, il faut remonter la feuille au-dessus du clavier */}
+            <KeyboardAvoidingView behavior="padding" style={s.overlay}>
                 <View style={[s.sheet, { paddingBottom: space.xl + Math.max(insets.bottom, space.md) }]}>
                     <Text style={s.title} accessibilityRole="header">
                         {isEditing ? "Modifier l'exercice" : 'Ajouter un exercice'}
@@ -141,7 +142,7 @@ export function AddExerciseStepModal({ visible, exercises, onAdd, onCancel, init
                         <PrimaryButton label={isEditing ? 'Valider' : 'Ajouter'} onPress={handleAdd} disabled={!canAdd} style={s.action} />
                     </View>
                 </View>
-            </View>
+            </KeyboardAvoidingView>
         </Modal>
     );
 }
@@ -181,10 +182,11 @@ const s = StyleSheet.create({
         paddingTop: space.xxl,
         paddingHorizontal: space.xl,
         maxHeight: '88%',
+        flexShrink: 1,
         gap: space.md,
     },
     title: { ...type.cardTitle, color: colors.text },
-    list: { maxHeight: 220, flexGrow: 0 },
+    list: { maxHeight: 220, flexGrow: 0, flexShrink: 1 },
     listContent: { gap: space.xs },
     empty: { ...type.meta, color: colors.text2 },
     item: {

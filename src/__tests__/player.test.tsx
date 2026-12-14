@@ -146,6 +146,21 @@ describe('Lecteur de séance', () => {
             expect(router.getPathname()).toBe('/programs');
         });
 
+        it("garde le temps total affiché pendant l'enregistrement", async () => {
+            let endSave!: () => void;
+            mockCreateSession.mockReturnValue(new Promise<void>((resolve) => { endSave = resolve; }) as never);
+            await finishSession();
+            await act(() => jest.advanceTimersByTime(8000));
+
+            // fireEvent attendrait la fin de l'enregistrement : on veut voir l'écran pendant qu'il dure
+            const save = screen.getByRole('button', { name: 'Enregistrer la séance' });
+            await act(() => { save.props.onClick({ stopPropagation: () => {} }); });
+            expect(mockCreateSession.mock.calls[0][3]).toBe(90);
+            expect(screen.getByText('1:30')).toBeOnTheScreen();
+
+            await act(async () => endSave());
+        });
+
         it('ajoute un tour bonus et le compte dans les tours enregistrés', async () => {
             await finishSession();
             await press('Faire un tour bonus');

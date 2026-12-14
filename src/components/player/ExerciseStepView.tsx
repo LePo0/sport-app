@@ -104,7 +104,7 @@ function useStopwatch(enabled: boolean): number | null {
 
 function NextLine({ next }: { next: NextInfo | null }) {
     if (!next) {
-        return <Text style={styles.next}>Ensuite · fin du tour</Text>;
+        return <Text style={[styles.next, styles.nextEnd]}>Ensuite · fin du tour</Text>;
     }
     return (
         <View style={styles.nextRow}>
@@ -147,6 +147,7 @@ const styles = StyleSheet.create({
     bottom: { gap: 14, paddingBottom: space.xxxl },
     nextRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
     next: { ...type.meta, color: colors.text2, flexShrink: 1 },
+    nextEnd: { textAlign: 'center' },
     nextRest: { fontFamily: fonts.bodySemi, color: colors.rest },
     restDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.rest },
 });
