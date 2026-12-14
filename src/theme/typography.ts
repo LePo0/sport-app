@@ -14,11 +14,12 @@ export const type = {
     displayL: { fontFamily: fonts.display, fontSize: 132, lineHeight: 119 }, // temps total, écran de fin
     displayM: { fontFamily: fonts.display, fontSize: 104, lineHeight: 94 }, // compte à rebours repos
     displayS: { fontFamily: fonts.display, fontSize: 72, lineHeight: 65 }, // IMC
-    exerciseTitle: { fontFamily: fonts.display, fontSize: 40, lineHeight: 40 },
-    screenTitle: { fontFamily: fonts.display, fontSize: 34, lineHeight: 34 },
-    stat: { fontFamily: fonts.display, fontSize: 30, lineHeight: 30 },
+    // Barlow Condensed occupe 1,2 × fontSize : en dessous, Android rogne les jambages (g, y, p)
+    exerciseTitle: { fontFamily: fonts.display, fontSize: 40, lineHeight: 48 },
+    screenTitle: { fontFamily: fonts.display, fontSize: 34, lineHeight: 41 },
+    stat: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36 },
     number: { fontFamily: fonts.display, fontSize: 24, lineHeight: 26 }, // valeurs dans les lignes
-    cardTitle: { fontFamily: fonts.displaySemi, fontSize: 22, lineHeight: 24 },
+    cardTitle: { fontFamily: fonts.displaySemi, fontSize: 22, lineHeight: 27 },
     body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22 },
     bodyMedium: { fontFamily: fonts.bodyMedium, fontSize: 16, lineHeight: 22 },
     button: { fontFamily: fonts.bodySemi, fontSize: 16, lineHeight: 20 },

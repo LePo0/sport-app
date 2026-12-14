@@ -156,7 +156,7 @@ export default function ProgramPlayerScreen() {
 
     const elapsedSeconds = useMemo(
         () => Math.round((Date.now() - sessionStartTimeRef.current) / 1000),
-        [currentIndex, isSequenceFinished, isSavingSession]
+        [currentIndex, isSequenceFinished]
     );
 
     // Bouton retour Android : même confirmation que le bouton fermer (pas de sortie silencieuse).
