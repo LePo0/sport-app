@@ -108,15 +108,21 @@ function NextLine({ next }: { next: NextInfo | null }) {
     }
     return (
         <View style={styles.nextRow}>
-            <Text style={styles.next}>Ensuite</Text>
+            <Text style={[styles.next, styles.nextFixed]}>Ensuite</Text>
             {next.restSeconds !== null ? (
                 <>
                     <View style={styles.restDot} />
-                    <Text style={[styles.next, styles.nextRest]}>Repos {formatSeconds(next.restSeconds)}</Text>
-                    {next.exerciseName ? <Text style={styles.next} numberOfLines={1}>puis {next.exerciseName}</Text> : null}
+                    <Text style={[styles.next, styles.nextFixed, styles.nextRest]}>Repos {formatSeconds(next.restSeconds)}</Text>
+                    {next.exerciseName ? (
+                        <Text style={[styles.next, styles.nextName]} numberOfLines={1} ellipsizeMode="tail">
+                            puis {next.exerciseName}
+                        </Text>
+                    ) : null}
                 </>
             ) : (
-                <Text style={styles.next} numberOfLines={1}>· {next.exerciseName ?? 'Exercice supprimé'}</Text>
+                <Text style={[styles.next, styles.nextName]} numberOfLines={1} ellipsizeMode="tail">
+                    · {next.exerciseName ?? 'Exercice supprimé'}
+                </Text>
             )}
         </View>
     );
@@ -124,8 +130,10 @@ function NextLine({ next }: { next: NextInfo | null }) {
 
 const styles = StyleSheet.create({
     root: { flex: 1 },
-    media: { height: 300, marginTop: space.lg, marginHorizontal: -screenPadding, width: 'auto' },
-    center: { flex: 1, alignItems: 'center', paddingTop: space.sm },
+    // Le média cède sa hauteur (300 au plus, 120 au moins) pour que le nom, la valeur
+    // et le chrono ne débordent jamais sur la ligne « Ensuite » et le bouton
+    media: { flexBasis: 300, flexShrink: 1, minHeight: 120, marginTop: space.lg, marginHorizontal: -screenPadding, width: 'auto' },
+    center: { flexGrow: 1, flexShrink: 0, alignItems: 'center', paddingTop: space.sm, paddingBottom: space.lg },
     centerNoMedia: { justifyContent: 'center' },
     name: { ...type.exerciseTitle, color: colors.text, textAlign: 'center' },
     // Chiffres à chasse fixe : le chrono ne bouge pas d'une seconde à l'autre
@@ -146,7 +154,10 @@ const styles = StyleSheet.create({
     stopwatchLabel: { ...type.meta, color: colors.text2 },
     bottom: { gap: 14, paddingBottom: space.xxxl },
     nextRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
-    next: { ...type.meta, color: colors.text2, flexShrink: 1 },
+    next: { ...type.meta, color: colors.text2 },
+    // Seul le nom de l'exercice suivant se raccourcit (« puis Pompes dia… »), le reste reste entier
+    nextFixed: { flexShrink: 0 },
+    nextName: { flexShrink: 1 },
     nextEnd: { textAlign: 'center' },
     nextRest: { fontFamily: fonts.bodySemi, color: colors.rest },
     restDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.rest },
