@@ -58,6 +58,7 @@ export const sessions = sqliteTable('sessions', {
     totalDurationSeconds: integer().notNull(),
     rounds: integer().notNull().default(1), // snapshot du nombre de tours joués
     restBetweenRoundsSeconds: integer().notNull().default(0), // snapshot du repos entre tours
+    restOverrunSeconds: integer().notNull().default(0), // repos dépassés, au-delà de la marge (0 avant la 1.3.0 : non mesuré)
 });
 
 /**

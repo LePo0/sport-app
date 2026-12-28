@@ -19,17 +19,19 @@ interface RestStepViewProps {
     label: string;
     remainingSeconds: number;
     totalSeconds: number;
+    /** Repos fini mais pas repris : secondes au-delà de la fin. */
+    overtimeSeconds?: number | null;
     upcoming: ExerciseSet | null;
     skipLabel: string;
     onSkip: () => void;
 }
 
 // Lecteur — repos / placement : anneau ambre, carte « À suivre », bouton passer
-export function RestStepView({ label, remainingSeconds, totalSeconds, upcoming, skipLabel, onSkip }: RestStepViewProps) {
+export function RestStepView({ label, remainingSeconds, totalSeconds, overtimeSeconds, upcoming, skipLabel, onSkip }: RestStepViewProps) {
     return (
         <View style={styles.root}>
             <View style={styles.center}>
-                <RestRing label={label} remainingSeconds={remainingSeconds} totalSeconds={totalSeconds} />
+                <RestRing label={label} remainingSeconds={remainingSeconds} totalSeconds={totalSeconds} overtimeSeconds={overtimeSeconds} />
             </View>
 
             <View style={styles.bottom}>

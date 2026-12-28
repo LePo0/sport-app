@@ -188,6 +188,84 @@ describe('Lecteur de séance', () => {
         });
     });
 
+    describe('repos dépassé', () => {
+        // 2 séries de pompes, 20 s de repos entre les deux
+        const pompes = () => makeStep({ exerciseName: 'Pompes', sets: 2, restAfterSetSeconds: 20 });
+
+        async function restThenWait(extraMs: number) {
+            await press('Suivant');
+            await act(() => jest.advanceTimersByTime(20_000 + extraMs));
+        }
+
+        // Reprend la série, la termine et enregistre ; renvoie le dépassement enregistré
+        async function resumeFinishAndSave(resumeLabel: string) {
+            await press(resumeLabel);
+            await press('Passer');
+            await press('Suivant');
+            await press('Enregistrer la séance');
+            await act(async () => {});
+            return mockCreateSession.mock.calls[0][7];
+        }
+
+        it('fait défiler le temps dépassé une fois le repos fini', async () => {
+            givenProgram([pompes()]);
+            await openPlayer();
+
+            await restThenWait(47_000);
+
+            expect(screen.getByLabelText('Repos dépassé de 47 secondes')).toBeOnTheScreen();
+            expect(screen.getByText('+0:47')).toBeOnTheScreen();
+            expect(screen.getByRole('button', { name: 'Reprendre la séance' })).toBeOnTheScreen();
+        });
+
+        it('compte aussi le temps passé hors de l’app', async () => {
+            givenProgram([pompes()]);
+            await openPlayer();
+
+            await press('Suivant');
+            jest.setSystemTime(Date.now() + 20_000 + 90_000);
+            await act(() => jest.advanceTimersByTime(250));
+
+            expect(screen.getByLabelText('Repos dépassé de 90 secondes')).toBeOnTheScreen();
+        });
+
+        it('enregistre le dépassement et l’affiche en fin de séance', async () => {
+            givenProgram([pompes()]);
+            await openPlayer();
+
+            await restThenWait(40_000);
+            await press('Reprendre la séance');
+            await press('Passer');
+            await press('Suivant');
+
+            expect(screen.getByText('Repos dépassés de 40 s au total')).toBeOnTheScreen();
+            await press('Enregistrer la séance');
+            await act(async () => {});
+            expect(mockCreateSession.mock.calls[0][7]).toBe(40);
+        });
+
+        it('tolère quelques secondes pour revenir appuyer', async () => {
+            givenProgram([pompes()]);
+            await openPlayer();
+
+            await restThenWait(4_000);
+            expect(await resumeFinishAndSave('Reprendre la séance')).toBe(0);
+        });
+
+        it('félicite quand tous les repos sont respectés', async () => {
+            givenProgram([pompes()]);
+            await openPlayer();
+
+            await press('Suivant');
+            await act(() => jest.advanceTimersByTime(10_000));
+            await press('Passer le repos');
+            await press('Passer');
+            await press('Suivant');
+
+            expect(screen.getByText('Tous les repos respectés')).toBeOnTheScreen();
+        });
+    });
+
     it('décompte un exercice au temps', async () => {
         givenProgram([makeStep({ exerciseName: 'Gainage', exerciseMetricType: MetricType.TIME, reps: null, durationSeconds: 45 })]);
         await openPlayer();

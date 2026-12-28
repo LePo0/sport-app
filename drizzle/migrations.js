@@ -84,12 +84,15 @@ DELETE FROM \`programSteps\` WHERE \`stepType\` = 'rest';`;
 
 const m0003 = `ALTER TABLE \`profile\` ADD \`restAlarmSound\` integer DEFAULT 1 NOT NULL;`;
 
+const m0004 = `ALTER TABLE \`sessions\` ADD \`restOverrunSeconds\` integer DEFAULT 0 NOT NULL;`;
+
 export default {
 	journal,
 	migrations: {
 		m0000,
 		m0001,
 		m0002,
-		m0003
+		m0003,
+		m0004
 	}
 }

@@ -20,7 +20,7 @@ import { ExerciseStepView, NextInfo } from '../../../components/player/ExerciseS
 import { RestStepView } from '../../../components/player/RestStepView';
 import { FinishView } from '../../../components/player/FinishView';
 import { computeFinishStats } from '../../../services/finishStats';
-import { LATE_END_TOLERANCE_MS, secondsUntil } from '../../../services/countdown';
+import { countedRestOverrun, LATE_END_TOLERANCE_MS, secondsSince, secondsUntil } from '../../../services/countdown';
 import { cancelRestAlarms, prepareRestAlarms, scheduleRestAlarms } from '../../../services/restAlarm';
 
 type ExerciseSet = Extract<PlayerAction, { kind: 'exercise-set' }>;
@@ -36,6 +36,9 @@ export default function ProgramPlayerScreen() {
     const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
     // Réglage du profil, lu à l'ouverture ; sifflet par défaut
     const restAlarmSoundRef = useRef(true);
+    // Fin du repos en cours (null hors repos) et total des repos dépassés de la séance
+    const restEndsAtRef = useRef<number | null>(null);
+    const restOverrunRef = useRef(0);
 
     const [programId, setProgramId] = useState<string | null>(id ?? null);
     const [programName, setProgramName] = useState('');
@@ -45,6 +48,8 @@ export default function ProgramPlayerScreen() {
     const [sequence, setSequence] = useState<PlayerAction[]>([]);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+    // Repos fini mais pas repris : secondes au-delà de la fin (« +0:47 »)
+    const [overtimeSeconds, setOvertimeSeconds] = useState<number | null>(null);
     const [isPlacementPhase, setIsPlacementPhase] = useState(false);
     const [placementTargetIndex, setPlacementTargetIndex] = useState<number | null>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -98,6 +103,8 @@ export default function ProgramPlayerScreen() {
     useEffect(() => {
         clearTimer();
         stopClockTicLoop();
+        restEndsAtRef.current = null;
+        setOvertimeSeconds(null);
 
         if (isPlacementPhase) {
             const endsAt = Date.now() + PLACEMENT_SECONDS * 1000;
@@ -158,18 +165,31 @@ export default function ProgramPlayerScreen() {
             });
         }
 
+        if (isRest) restEndsAtRef.current = endsAt;
+
         // Les effets sonores ne vivent pas dans un updater de state (rejoué en dev/StrictMode)
         let lastShown = duration;
+        let lastOvertime = 0;
         intervalRef.current = setInterval(() => {
-            const left = secondsUntil(endsAt, Date.now());
-            if (left === lastShown) return;
-            lastShown = left;
-            setRemainingSeconds(left);
-            if (left === 0) {
-                clearTimer();
-                stopClockTicLoop();
-                // Fin atteinte hors de l'app : la notification a déjà sonné, pas de sifflet en retard
-                if (Date.now() - endsAt < LATE_END_TOLERANCE_MS) playWhistle();
+            const now = Date.now();
+            const left = secondsUntil(endsAt, now);
+            if (left !== lastShown) {
+                lastShown = left;
+                setRemainingSeconds(left);
+                if (left === 0) {
+                    stopClockTicLoop();
+                    // Fin atteinte hors de l'app : la notification a déjà sonné, pas de sifflet en retard
+                    if (now - endsAt < LATE_END_TOLERANCE_MS) playWhistle();
+                    // Exercice au temps : terminé ; repos : le temps dépassé continue de défiler
+                    if (!isRest) clearTimer();
+                }
+            }
+            if (isRest && left === 0) {
+                const overtime = secondsSince(endsAt, now);
+                if (overtime !== lastOvertime) {
+                    lastOvertime = overtime;
+                    setOvertimeSeconds(overtime);
+                }
             }
         }, TICK_MS);
 
@@ -237,6 +257,10 @@ export default function ProgramPlayerScreen() {
 
     function handleNext() {
         clearTimer();
+        if (currentAction?.kind === 'rest' && restEndsAtRef.current !== null) {
+            restOverrunRef.current += countedRestOverrun(restEndsAtRef.current, Date.now());
+            restEndsAtRef.current = null;
+        }
         const nextIndex = currentIndex + 1;
         if (nextIndex >= sequence.length) {
             setCurrentIndex(nextIndex);
@@ -300,7 +324,8 @@ export default function ProgramPlayerScreen() {
                     durationSeconds: step.durationSeconds,
                     restAfterSetSeconds: step.restAfterSetSeconds,
                     restAfterExerciseSeconds: step.restAfterExerciseSeconds,
-                }))
+                })),
+                restOverrunRef.current
             );
             clearTimer();
             goBack();
@@ -359,6 +384,7 @@ export default function ProgramPlayerScreen() {
                     programName={programName}
                     elapsedSeconds={elapsedSeconds}
                     stats={finishStats}
+                    restOverrunSeconds={restOverrunRef.current}
                     isSaving={isSavingSession}
                     onSave={handleFinish}
                     onBonusRound={handleAddAnotherRound}
@@ -404,8 +430,9 @@ export default function ProgramPlayerScreen() {
                 label="Repos"
                 remainingSeconds={remainingSeconds ?? currentAction.durationSeconds}
                 totalSeconds={currentAction.durationSeconds}
+                overtimeSeconds={overtimeSeconds}
                 upcoming={findNextExerciseSet(sequence, currentIndex)}
-                skipLabel="Passer le repos"
+                skipLabel={overtimeSeconds ? 'Reprendre la séance' : 'Passer le repos'}
                 onSkip={handleNext}
             />
         );

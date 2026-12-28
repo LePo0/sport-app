@@ -28,6 +28,7 @@ const session: Detail = {
     totalDurationSeconds: 1837,
     rounds: 3,
     restBetweenRoundsSeconds: 90,
+    restOverrunSeconds: 0,
 };
 
 let nextId = 1;
@@ -115,6 +116,20 @@ describe('Détail de séance', () => {
             expect(screen.getByLabelText('3 tours')).toBeOnTheScreen();
             // (3 × 12 + 2 × 15) × 3 tours ; le gainage au temps ne compte pas
             expect(screen.getByLabelText('198 répétitions')).toBeOnTheScreen();
+        });
+
+        it('affiche le total des repos dépassés', async () => {
+            given({ detail: { ...session, restOverrunSeconds: 252 } });
+            await openDetail();
+
+            expect(screen.getByText('Repos dépassés de 4 min 12 au total')).toBeOnTheScreen();
+        });
+
+        it('n’affiche rien sans repos dépassé (ni pour les séances d’avant la mesure)', async () => {
+            given();
+            await openDetail();
+
+            expect(screen.queryByText(/Repos dépassés/)).toBeNull();
         });
 
         it('accorde « tour » au singulier', async () => {

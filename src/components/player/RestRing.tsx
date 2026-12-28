@@ -10,6 +10,8 @@ interface RestRingProps {
     label: string;
     remainingSeconds: number;
     totalSeconds: number;
+    /** Au-delà de la fin : l'anneau, vide, affiche « +0:47 » sous « Repos dépassé ». */
+    overtimeSeconds?: number | null;
     size?: number;
 }
 
@@ -20,7 +22,8 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const ratio = (seconds: number, total: number) => (total > 0 ? Math.min(1, Math.max(0, seconds / total)) : 0);
 
 // Anneau de compte à rebours ambre : l'élément lumineux de l'écran de repos
-export function RestRing({ label, remainingSeconds, totalSeconds, size = 250 }: RestRingProps) {
+export function RestRing({ label, remainingSeconds, totalSeconds, overtimeSeconds, size = 250 }: RestRingProps) {
+    const isOvertime = !!overtimeSeconds && overtimeSeconds > 0;
     const r = (size - STROKE) / 2;
     const circumference = 2 * Math.PI * r;
 
@@ -53,7 +56,11 @@ export function RestRing({ label, remainingSeconds, totalSeconds, size = 250 }: 
             style={[styles.root, { width: size, height: size, borderRadius: size / 2 }]}
             accessible
             accessibilityRole="timer"
-            accessibilityLabel={`${label}, ${remainingSeconds} secondes restantes`}
+            accessibilityLabel={
+                isOvertime
+                    ? `Repos dépassé de ${overtimeSeconds} secondes`
+                    : `${label}, ${remainingSeconds} secondes restantes`
+            }
         >
             <Svg width={size} height={size} style={styles.svg}>
                 <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.surface2} strokeWidth={STROKE} fill="none" />
@@ -69,9 +76,9 @@ export function RestRing({ label, remainingSeconds, totalSeconds, size = 250 }: 
                     strokeDashoffset={strokeDashoffset}
                 />
             </Svg>
-            <Text style={styles.label}>{label}</Text>
-            <Text style={styles.time} numberOfLines={1} adjustsFontSizeToFit>
-                {formatClock(remainingSeconds)}
+            <Text style={styles.label}>{isOvertime ? 'Repos dépassé' : label}</Text>
+            <Text style={[styles.time, isOvertime && styles.timeOver]} numberOfLines={1} adjustsFontSizeToFit>
+                {isOvertime ? `+${formatClock(overtimeSeconds)}` : formatClock(remainingSeconds)}
             </Text>
         </View>
     );
@@ -84,4 +91,5 @@ const styles = StyleSheet.create({
     label: { ...type.sectionLabel, fontSize: 13, color: colors.rest },
     // Chiffres à chasse fixe : le compte à rebours ne bouge pas d'une seconde à l'autre
     time: { ...type.displayM, fontVariant: ['tabular-nums'], color: colors.text, maxWidth: '80%', textAlign: 'center' },
+    timeOver: { color: colors.rest },
 });
