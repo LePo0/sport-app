@@ -4,13 +4,21 @@ import * as Notifications from 'expo-notifications';
 /** Délai après la fin du repos avant la relance « Ta série t'attend ». */
 export const REST_REMINDER_DELAY_SECONDS = 30;
 
-const CHANNEL_ID = 'rest-end';
+// Le son d'un canal Android est figé à sa création : un canal par réglage
+const CHANNEL_SOUND = 'rest-end-sound';
+const CHANNEL_SILENT = 'rest-end-silent';
+/** Canal de la première version de test, sans réglage de son. */
+const LEGACY_CHANNEL = 'rest-end';
+/** Sifflet du lecteur, copié dans res/raw par le plugin expo-notifications (app.json). */
+export const REST_END_SOUND = 'rest_end.wav';
 
 export interface RestAlarmInfo {
     /** Fin du repos, en ms depuis l'epoch. */
     endsAt: number;
     /** « Pompes · série 2 sur 4 », ou null si la suite n'est pas un exercice nommé. */
     upNext: string | null;
+    /** Sifflet (réglage du profil) ; sinon vibration seule. */
+    sound: boolean;
 }
 
 let setupPromise: Promise<boolean> | null = null;
@@ -38,14 +46,27 @@ async function setUp(): Promise<boolean> {
     });
 
     if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-            name: 'Fin du repos',
-            description: 'Prévient quand le repos entre deux séries est terminé, même hors de l’app.',
+        const channel = {
             importance: Notifications.AndroidImportance.HIGH,
             vibrationPattern: [0, 400, 200, 400],
+            enableVibrate: true,
             lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-            sound: 'default',
-        });
+        };
+        await Promise.all([
+            Notifications.setNotificationChannelAsync(CHANNEL_SOUND, {
+                ...channel,
+                name: 'Fin du repos',
+                description: 'Sifflet et vibration quand le repos entre deux séries est terminé, même hors de l’app.',
+                sound: REST_END_SOUND,
+            }),
+            Notifications.setNotificationChannelAsync(CHANNEL_SILENT, {
+                ...channel,
+                name: 'Fin du repos (sans son)',
+                description: 'Vibration seule, quand le son est coupé dans le profil.',
+                sound: null,
+            }),
+            Notifications.deleteNotificationChannelAsync(LEGACY_CHANNEL).catch(() => undefined),
+        ]);
     }
 
     const current = await Notifications.getPermissionsAsync();
@@ -55,13 +76,13 @@ async function setUp(): Promise<boolean> {
 }
 
 // Programme la fin du repos et la relance ; renvoie les identifiants à annuler ensuite
-export async function scheduleRestAlarms({ endsAt, upNext }: RestAlarmInfo): Promise<string[]> {
+export async function scheduleRestAlarms({ endsAt, upNext, sound }: RestAlarmInfo): Promise<string[]> {
     if (!(await prepareRestAlarms())) return [];
 
     const trigger = (date: number): Notifications.DateTriggerInput => ({
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date,
-        channelId: CHANNEL_ID,
+        channelId: sound ? CHANNEL_SOUND : CHANNEL_SILENT,
         // setAlarmClock() : jamais différé par les économies de batterie des constructeurs
         delivery: 'alarmClock',
     });
@@ -73,6 +94,8 @@ export async function scheduleRestAlarms({ endsAt, upNext }: RestAlarmInfo): Pro
                     title: 'Repos terminé',
                     body: upNext ? `À toi : ${upNext}` : 'Reprends ta séance',
                     priority: Notifications.AndroidNotificationPriority.MAX,
+                    // Android 7 et moins : pas de canaux, le son est porté par la notification
+                    sound: sound ? REST_END_SOUND : false,
                 },
                 trigger: trigger(endsAt),
             }),
@@ -81,6 +104,8 @@ export async function scheduleRestAlarms({ endsAt, upNext }: RestAlarmInfo): Pro
                     title: 'Ta série t’attend',
                     body: `Repos dépassé de ${REST_REMINDER_DELAY_SECONDS} s${upNext ? ` · ${upNext}` : ''}`,
                     priority: Notifications.AndroidNotificationPriority.MAX,
+                    // Android 7 et moins : pas de canaux, le son est porté par la notification
+                    sound: sound ? REST_END_SOUND : false,
                 },
                 trigger: trigger(endsAt + REST_REMINDER_DELAY_SECONDS * 1000),
             }),

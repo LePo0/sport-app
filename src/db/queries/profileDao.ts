@@ -18,3 +18,15 @@ export async function upsertProfile(heightCm: number): Promise<void> {
 
     await db.insert(profile).values({ id: 'singleton', heightCm });
 }
+
+// Son de la notification de fin de repos : activé tant que rien n'est enregistré
+export async function getRestAlarmSound(): Promise<boolean> {
+    return (await getProfile())?.restAlarmSound ?? true;
+}
+
+export async function setRestAlarmSound(enabled: boolean): Promise<void> {
+    await db
+        .insert(profile)
+        .values({ id: 'singleton', restAlarmSound: enabled })
+        .onConflictDoUpdate({ target: profile.id, set: { restAlarmSound: enabled } });
+}

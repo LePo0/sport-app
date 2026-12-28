@@ -1,0 +1,1 @@
+ALTER TABLE `profile` ADD `restAlarmSound` integer DEFAULT 1 NOT NULL;

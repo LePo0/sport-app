@@ -10,11 +10,13 @@ import { MetricType } from '../types/enums';
 import { StepWithExercise } from '../types/program';
 import { makeStep } from '../test-utils/factories';
 import { cancelRestAlarms, scheduleRestAlarms } from '../services/restAlarm';
+import { getRestAlarmSound } from '../db/queries/profileDao';
 
 // Les DAO ouvrent la base SQLite native : on les remplace entièrement
 jest.mock('../db/queries/programDao', () => ({ getProgramById: jest.fn() }));
 jest.mock('../db/queries/programStepDao', () => ({ getStepsForProgram: jest.fn() }));
 jest.mock('../db/queries/sessionDao', () => ({ createSession: jest.fn() }));
+jest.mock('../db/queries/profileDao', () => ({ getRestAlarmSound: jest.fn(async () => true) }));
 jest.mock('expo-audio', () => ({
     useAudioPlayer: () => ({ play: jest.fn(), pause: jest.fn(), seekTo: jest.fn(), loop: false }),
 }));
@@ -129,7 +131,17 @@ describe('Lecteur de séance', () => {
             expect(mockScheduleRestAlarms).toHaveBeenCalledWith({
                 endsAt: before + 60_000,
                 upNext: 'Pompes · série 2 sur 3',
+                sound: true,
             });
+        });
+
+        it('respecte le son coupé dans le profil', async () => {
+            jest.mocked(getRestAlarmSound).mockResolvedValueOnce(false);
+            givenProgram([pompes()]);
+            await openPlayer();
+
+            await press('Suivant');
+            expect(mockScheduleRestAlarms).toHaveBeenCalledWith(expect.objectContaining({ sound: false }));
         });
 
         it('annule les alarmes quand on passe le repos', async () => {

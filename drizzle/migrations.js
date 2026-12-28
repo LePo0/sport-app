@@ -82,11 +82,14 @@ ALTER TABLE \`sessionSteps\` ADD \`restAfterExerciseSeconds\` integer;
 --> statement-breakpoint
 DELETE FROM \`programSteps\` WHERE \`stepType\` = 'rest';`;
 
+const m0003 = `ALTER TABLE \`profile\` ADD \`restAlarmSound\` integer DEFAULT 1 NOT NULL;`;
+
 export default {
 	journal,
 	migrations: {
 		m0000,
 		m0001,
-		m0002
+		m0002,
+		m0003
 	}
 }

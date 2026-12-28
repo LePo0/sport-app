@@ -60,7 +60,10 @@
         "expo-notifications",
         {
           "icon": "./assets/adaptive-icon-monochrome.png",
-          "color": "#26E6FF"
+          "color": "#26E6FF",
+          "sounds": [
+            "./assets/sounds/rest_end.wav"
+          ]
         }
       ]
     ],

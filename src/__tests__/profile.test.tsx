@@ -1,11 +1,11 @@
 import { Alert } from 'react-native';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import ProfileScreen from '../app/profile';
-import { getProfile, upsertProfile } from '../db/queries/profileDao';
+import { getProfile, setRestAlarmSound, upsertProfile } from '../db/queries/profileDao';
 import { addWeightEntry, deleteWeightEntry, getAllWeightEntries } from '../db/queries/weightEntryDao';
 import { WeightEntry } from '../types/profile';
 
-jest.mock('../db/queries/profileDao', () => ({ getProfile: jest.fn(), upsertProfile: jest.fn() }));
+jest.mock('../db/queries/profileDao', () => ({ getProfile: jest.fn(), upsertProfile: jest.fn(), setRestAlarmSound: jest.fn() }));
 jest.mock('../db/queries/weightEntryDao', () => ({
     getAllWeightEntries: jest.fn(),
     addWeightEntry: jest.fn(),
@@ -14,6 +14,7 @@ jest.mock('../db/queries/weightEntryDao', () => ({
 
 const mockGetProfile = jest.mocked(getProfile);
 const mockUpsertProfile = jest.mocked(upsertProfile);
+const mockSetRestAlarmSound = jest.mocked(setRestAlarmSound);
 const mockGetEntries = jest.mocked(getAllWeightEntries);
 const mockAddEntry = jest.mocked(addWeightEntry);
 const mockDeleteEntry = jest.mocked(deleteWeightEntry);
@@ -22,8 +23,8 @@ const mockDeleteEntry = jest.mocked(deleteWeightEntry);
 const latest: WeightEntry = { id: 'w2', date: new Date(2024, 0, 10).getTime(), weightKg: 75 };
 const previous: WeightEntry = { id: 'w1', date: new Date(2024, 0, 3).getTime(), weightKg: 76.4 };
 
-function givenData(heightCm: number | null, entries: WeightEntry[]) {
-    mockGetProfile.mockResolvedValue(heightCm === null ? null : { id: 'singleton', heightCm });
+function givenData(heightCm: number | null, entries: WeightEntry[], restAlarmSound = true) {
+    mockGetProfile.mockResolvedValue(heightCm === null ? null : { id: 'singleton', heightCm, restAlarmSound });
     mockGetEntries.mockResolvedValue(entries);
 }
 
@@ -42,6 +43,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     mockUpsertProfile.mockResolvedValue();
+    mockSetRestAlarmSound.mockResolvedValue();
     mockAddEntry.mockResolvedValue('w3');
     mockDeleteEntry.mockResolvedValue();
 });
@@ -92,7 +94,7 @@ describe('Profil', () => {
         it('enregistre la taille au blur, avec une virgule décimale', async () => {
             givenData(null, [latest]);
             await renderProfile();
-            mockGetProfile.mockResolvedValue({ id: 'singleton', heightCm: 175.5 });
+            mockGetProfile.mockResolvedValue({ id: 'singleton', heightCm: 175.5, restAlarmSound: true });
 
             await editHeight('175,5');
 
@@ -231,5 +233,41 @@ describe('Profil', () => {
         expect(screen.getByLabelText('Nouveau poids en kg')).toHaveDisplayValue('70');
         expect(errorSpy).toHaveBeenCalled();
         errorSpy.mockRestore();
+    });
+
+    describe('son de fin de repos', () => {
+        const soundSwitch = () => screen.getByRole('switch', { name: 'Son de fin de repos' });
+
+        it('est activé par défaut, même sans profil', async () => {
+            givenData(null, []);
+            await renderProfile();
+
+            expect(soundSwitch()).toHaveProp('value', true);
+        });
+
+        it('se coupe et enregistre le réglage', async () => {
+            givenData(175, []);
+            await renderProfile();
+
+            await fireEvent(soundSwitch(), 'valueChange', false);
+            await flush();
+
+            expect(mockSetRestAlarmSound).toHaveBeenCalledWith(false);
+            expect(soundSwitch()).toHaveProp('value', false);
+        });
+
+        it('reflète le réglage enregistré et revient en arrière si l’enregistrement échoue', async () => {
+            givenData(175, [], false);
+            mockSetRestAlarmSound.mockRejectedValue(new Error('db'));
+            jest.spyOn(console, 'error').mockImplementation(() => {});
+            await renderProfile();
+            expect(soundSwitch()).toHaveProp('value', false);
+
+            await fireEvent(soundSwitch(), 'valueChange', true);
+            await flush();
+
+            expect(soundSwitch()).toHaveProp('value', false);
+            expect(alertSpy).toHaveBeenCalledWith('Erreur', "Impossible d'enregistrer le réglage");
+        });
     });
 });

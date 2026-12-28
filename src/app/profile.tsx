@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { colors } from '../theme/colors';
 import { fonts, type } from '../theme/typography';
 import { radius, space } from '../theme/layout';
 import { calculateBmi, getBmiCategory } from '../services/bmi';
-import { getProfile, upsertProfile } from '../db/queries/profileDao';
+import { getProfile, setRestAlarmSound, upsertProfile } from '../db/queries/profileDao';
 import { addWeightEntry, deleteWeightEntry, getAllWeightEntries } from '../db/queries/weightEntryDao';
 import { Profile, WeightEntry } from '../types/profile';
 import { Screen } from '../components/ui/Screen';
@@ -42,6 +42,20 @@ export default function ProfileScreen() {
     useEffect(() => {
         loadData().catch(console.error).finally(() => setIsLoading(false));
     }, [loadData]);
+
+    const restAlarmSound = profile?.restAlarmSound ?? true;
+
+    const toggleRestAlarmSound = async (enabled: boolean) => {
+        // Affichage immédiat ; rétabli si l'enregistrement échoue
+        setProfile((prev) => ({ id: 'singleton', heightCm: prev?.heightCm ?? null, restAlarmSound: enabled }));
+        try {
+            await setRestAlarmSound(enabled);
+        } catch (error) {
+            console.error(error);
+            setProfile((prev) => (prev ? { ...prev, restAlarmSound: !enabled } : prev));
+            Alert.alert('Erreur', "Impossible d'enregistrer le réglage");
+        }
+    };
 
     const latest = weightEntries[0] ?? null;
     const heightCm = profile?.heightCm ?? null;
@@ -225,6 +239,26 @@ export default function ProfileScreen() {
                 )}
             </View>
 
+            {/* Séance : réglages du lecteur */}
+            <View style={s.section}>
+                <SectionLabel>Séance</SectionLabel>
+                <Surface radius={radius.xl} style={s.settingRow}>
+                    <View style={s.settingText}>
+                        <Text style={s.settingLabel}>Son de fin de repos</Text>
+                        <Text style={s.meta}>
+                            Sifflet quand le repos se termine hors de l'app. Sans le son, le téléphone vibre seulement.
+                        </Text>
+                    </View>
+                    <Switch
+                        value={restAlarmSound}
+                        onValueChange={toggleRestAlarmSound}
+                        trackColor={{ false: colors.surface2, true: colors.accentMuted }}
+                        thumbColor={restAlarmSound ? colors.accent : colors.text2}
+                        accessibilityLabel="Son de fin de repos"
+                    />
+                </Surface>
+            </View>
+
             <ConfirmDialog
                 visible={!!deleteTarget}
                 title="Supprimer la pesée ?"
@@ -269,6 +303,9 @@ const s = StyleSheet.create({
     },
     unit: { fontFamily: fonts.body, fontSize: 14, color: colors.text2 },
     section: { gap: space.md },
+    settingRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 14, paddingLeft: 18, paddingRight: space.md },
+    settingText: { flex: 1, gap: 2 },
+    settingLabel: { ...type.bodyMedium, fontSize: 15, color: colors.text },
     chartCard: { paddingTop: space.lg, paddingHorizontal: space.lg, paddingBottom: space.md },
     addRow: { flexDirection: 'row', gap: space.sm },
     weightField: {

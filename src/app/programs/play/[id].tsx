@@ -7,6 +7,7 @@ import { type } from '../../../theme/typography';
 import { space } from '../../../theme/layout';
 import { getProgramById } from '../../../db/queries/programDao';
 import { getStepsForProgram } from '../../../db/queries/programStepDao';
+import { getRestAlarmSound } from '../../../db/queries/profileDao';
 import { createSession } from '../../../db/queries/sessionDao';
 import { MetricType } from '../../../types/enums';
 import { StepWithExercise } from '../../../types/program';
@@ -33,6 +34,8 @@ export default function ProgramPlayerScreen() {
     const router = useRouter();
     const sessionStartTimeRef = useRef(Date.now());
     const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    // Réglage du profil, lu à l'ouverture ; sifflet par défaut
+    const restAlarmSoundRef = useRef(true);
 
     const [programId, setProgramId] = useState<string | null>(id ?? null);
     const [programName, setProgramName] = useState('');
@@ -82,6 +85,9 @@ export default function ProgramPlayerScreen() {
         loadPlayerData().catch(console.error);
         // Demande l'autorisation des notifications dès l'ouverture, pas au premier repos
         prepareRestAlarms().catch(console.error);
+        getRestAlarmSound()
+            .then((enabled) => { restAlarmSoundRef.current = enabled; })
+            .catch(console.error);
 
         return () => {
             isMounted = false;
@@ -145,7 +151,11 @@ export default function ProgramPlayerScreen() {
         // Repos : la fin et une relance sonnent aussi hors de l'app (téléphone verrouillé, scroll…)
         let alarmIds: Promise<string[]> | null = null;
         if (isRest && duration > 0) {
-            alarmIds = scheduleRestAlarms({ endsAt, upNext: describeUpNext(sequence, currentIndex) });
+            alarmIds = scheduleRestAlarms({
+                endsAt,
+                upNext: describeUpNext(sequence, currentIndex),
+                sound: restAlarmSoundRef.current,
+            });
         }
 
         // Les effets sonores ne vivent pas dans un updater de state (rejoué en dev/StrictMode)
