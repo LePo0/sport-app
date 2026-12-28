@@ -19,10 +19,14 @@ import { ExerciseStepView, NextInfo } from '../../../components/player/ExerciseS
 import { RestStepView } from '../../../components/player/RestStepView';
 import { FinishView } from '../../../components/player/FinishView';
 import { computeFinishStats } from '../../../services/finishStats';
+import { LATE_END_TOLERANCE_MS, secondsUntil } from '../../../services/countdown';
+import { cancelRestAlarms, prepareRestAlarms, scheduleRestAlarms } from '../../../services/restAlarm';
 
 type ExerciseSet = Extract<PlayerAction, { kind: 'exercise-set' }>;
 
 const PLACEMENT_SECONDS = 10;
+// Rafraîchissement de l'affichage ; la valeur vient toujours de l'heure de fin
+const TICK_MS = 250;
 
 export default function ProgramPlayerScreen() {
     const { id } = useLocalSearchParams<{ id?: string }>();
@@ -76,6 +80,8 @@ export default function ProgramPlayerScreen() {
         }
 
         loadPlayerData().catch(console.error);
+        // Demande l'autorisation des notifications dès l'ouverture, pas au premier repos
+        prepareRestAlarms().catch(console.error);
 
         return () => {
             isMounted = false;
@@ -88,22 +94,20 @@ export default function ProgramPlayerScreen() {
         stopClockTicLoop();
 
         if (isPlacementPhase) {
+            const endsAt = Date.now() + PLACEMENT_SECONDS * 1000;
             setRemainingSeconds(PLACEMENT_SECONDS);
             intervalRef.current = setInterval(() => {
-                setRemainingSeconds((prev) => {
-                    if (prev === null) return null;
-                    if (prev <= 1) {
-                        clearTimer();
-                        setIsPlacementPhase(false);
-                        if (placementTargetIndex !== null) {
-                            setCurrentIndex(placementTargetIndex);
-                            setPlacementTargetIndex(null);
-                        }
-                        return 0;
+                const left = secondsUntil(endsAt, Date.now());
+                setRemainingSeconds(left);
+                if (left === 0) {
+                    clearTimer();
+                    setIsPlacementPhase(false);
+                    if (placementTargetIndex !== null) {
+                        setCurrentIndex(placementTargetIndex);
+                        setPlacementTargetIndex(null);
                     }
-                    return prev - 1;
-                });
-            }, 1000);
+                }
+            }, TICK_MS);
 
             return () => {
                 clearTimer();
@@ -127,6 +131,9 @@ export default function ProgramPlayerScreen() {
         const duration = currentAction.kind === 'exercise-set'
             ? currentAction.step.durationSeconds ?? 0
             : currentAction.durationSeconds;
+        // Heure de fin fixée au départ : le décompte reste juste si l'app passe en arrière-plan
+        // (Android y suspend les timers JS) ; au retour, il reprend à la bonne valeur
+        const endsAt = Date.now() + duration * 1000;
 
         setRemainingSeconds(duration);
 
@@ -135,22 +142,31 @@ export default function ProgramPlayerScreen() {
             startClockTicLoop();
         }
 
-        // Le compte à rebours est piloté par une variable locale : les effets sonores
-        // ne doivent pas vivre dans un updater de state (rejoué en dev/StrictMode)
-        let secondsLeft = duration;
+        // Repos : la fin et une relance sonnent aussi hors de l'app (téléphone verrouillé, scroll…)
+        let alarmIds: Promise<string[]> | null = null;
+        if (isRest && duration > 0) {
+            alarmIds = scheduleRestAlarms({ endsAt, upNext: describeUpNext(sequence, currentIndex) });
+        }
+
+        // Les effets sonores ne vivent pas dans un updater de state (rejoué en dev/StrictMode)
+        let lastShown = duration;
         intervalRef.current = setInterval(() => {
-            secondsLeft = secondsLeft > 0 ? secondsLeft - 1 : 0;
-            setRemainingSeconds(secondsLeft);
-            if (secondsLeft === 0) {
+            const left = secondsUntil(endsAt, Date.now());
+            if (left === lastShown) return;
+            lastShown = left;
+            setRemainingSeconds(left);
+            if (left === 0) {
                 clearTimer();
                 stopClockTicLoop();
-                playWhistle();
+                // Fin atteinte hors de l'app : la notification a déjà sonné, pas de sifflet en retard
+                if (Date.now() - endsAt < LATE_END_TOLERANCE_MS) playWhistle();
             }
-        }, 1000);
+        }, TICK_MS);
 
         return () => {
             clearTimer();
             stopClockTicLoop();
+            alarmIds?.then(cancelRestAlarms).catch(console.error);
         };
     }, [currentIndex, currentAction, isSequenceFinished, isPlacementPhase, placementTargetIndex]);
 
@@ -402,6 +418,13 @@ export default function ProgramPlayerScreen() {
             {quitDialog}
         </Screen>
     );
+}
+
+// « Pompes · série 2 sur 4 » pour la notification de fin de repos
+function describeUpNext(sequence: PlayerAction[], fromIndex: number): string | null {
+    const next = findNextExerciseSet(sequence, fromIndex);
+    if (!next?.step.exerciseName) return null;
+    return `${next.step.exerciseName} · série ${next.setIndex + 1} sur ${next.totalSets}`;
 }
 
 function findNextExerciseSet(sequence: PlayerAction[], fromIndex: number): ExerciseSet | null {

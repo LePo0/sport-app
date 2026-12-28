@@ -9,6 +9,7 @@ import { createSession } from '../db/queries/sessionDao';
 import { MetricType } from '../types/enums';
 import { StepWithExercise } from '../types/program';
 import { makeStep } from '../test-utils/factories';
+import { cancelRestAlarms, scheduleRestAlarms } from '../services/restAlarm';
 
 // Les DAO ouvrent la base SQLite native : on les remplace entièrement
 jest.mock('../db/queries/programDao', () => ({ getProgramById: jest.fn() }));
@@ -18,6 +19,14 @@ jest.mock('expo-audio', () => ({
     useAudioPlayer: () => ({ play: jest.fn(), pause: jest.fn(), seekTo: jest.fn(), loop: false }),
 }));
 jest.mock('../components/ExerciseMedia', () => ({ ExerciseMedia: () => null }));
+jest.mock('../services/restAlarm', () => ({
+    prepareRestAlarms: jest.fn(async () => true),
+    scheduleRestAlarms: jest.fn(async () => ['fin', 'relance']),
+    cancelRestAlarms: jest.fn(async () => undefined),
+}));
+
+const mockScheduleRestAlarms = jest.mocked(scheduleRestAlarms);
+const mockCancelRestAlarms = jest.mocked(cancelRestAlarms);
 
 const mockGetProgramById = jest.mocked(getProgramById);
 const mockGetSteps = jest.mocked(getStepsForProgram);
@@ -104,6 +113,67 @@ describe('Lecteur de séance', () => {
         // Le placement se termine seul au bout de 10 s
         await act(() => jest.advanceTimersByTime(10000));
         expect(screen.getByText('répétitions · série 2 sur 2')).toBeOnTheScreen();
+    });
+
+    describe('repos hors de l’app', () => {
+        const pompes = () => makeStep({ exerciseName: 'Pompes', sets: 3, restAfterSetSeconds: 60 });
+
+        it('programme la fin du repos avec l’exercice qui suit', async () => {
+            givenProgram([pompes()]);
+            await openPlayer();
+
+            const before = Date.now();
+            await press('Suivant');
+
+            expect(mockScheduleRestAlarms).toHaveBeenCalledTimes(1);
+            expect(mockScheduleRestAlarms).toHaveBeenCalledWith({
+                endsAt: before + 60_000,
+                upNext: 'Pompes · série 2 sur 3',
+            });
+        });
+
+        it('annule les alarmes quand on passe le repos', async () => {
+            givenProgram([pompes()]);
+            await openPlayer();
+
+            await press('Suivant');
+            await press('Passer le repos');
+            await act(async () => {});
+
+            expect(mockCancelRestAlarms).toHaveBeenCalledWith(['fin', 'relance']);
+        });
+
+        it('annule les alarmes quand on quitte la séance pendant le repos', async () => {
+            givenProgram([pompes()]);
+            await openPlayer();
+
+            await press('Suivant');
+            await press('Quitter la séance');
+            await press('Quitter');
+            await act(async () => {});
+
+            expect(mockCancelRestAlarms).toHaveBeenCalledWith(['fin', 'relance']);
+        });
+
+        it('garde un décompte juste après un passage en arrière-plan', async () => {
+            givenProgram([pompes()]);
+            await openPlayer();
+
+            await press('Suivant');
+            // Arrière-plan : l'heure avance mais aucun tic n'est exécuté
+            jest.setSystemTime(Date.now() + 45_000);
+            await act(() => jest.advanceTimersByTime(250));
+
+            expect(screen.getByLabelText('Repos, 15 secondes restantes')).toBeOnTheScreen();
+        });
+
+        it('ne programme rien pour un repos nul', async () => {
+            givenProgram([makeStep({ exerciseName: 'Pompes', sets: 2, restAfterSetSeconds: 0 })]);
+            await openPlayer();
+
+            await press('Suivant');
+            expect(mockScheduleRestAlarms).not.toHaveBeenCalled();
+        });
     });
 
     it('décompte un exercice au temps', async () => {
