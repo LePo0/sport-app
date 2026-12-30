@@ -10,13 +10,15 @@ import { MetricType } from '../types/enums';
 import { StepWithExercise } from '../types/program';
 import { makeStep } from '../test-utils/factories';
 import { cancelRestAlarms, scheduleRestAlarms } from '../services/restAlarm';
-import { getRestAlarmSound } from '../db/queries/profileDao';
+import { getPlayerSettings } from '../db/queries/profileDao';
 
 // Les DAO ouvrent la base SQLite native : on les remplace entièrement
 jest.mock('../db/queries/programDao', () => ({ getProgramById: jest.fn() }));
 jest.mock('../db/queries/programStepDao', () => ({ getStepsForProgram: jest.fn() }));
 jest.mock('../db/queries/sessionDao', () => ({ createSession: jest.fn() }));
-jest.mock('../db/queries/profileDao', () => ({ getRestAlarmSound: jest.fn(async () => true) }));
+jest.mock('../db/queries/profileDao', () => ({
+    getPlayerSettings: jest.fn(async () => ({ restAlarmSound: true, breathingGuide: true })),
+}));
 jest.mock('expo-audio', () => ({
     useAudioPlayer: () => ({ play: jest.fn(), pause: jest.fn(), seekTo: jest.fn(), loop: false }),
 }));
@@ -136,7 +138,7 @@ describe('Lecteur de séance', () => {
         });
 
         it('respecte le son coupé dans le profil', async () => {
-            jest.mocked(getRestAlarmSound).mockResolvedValueOnce(false);
+            jest.mocked(getPlayerSettings).mockResolvedValueOnce({ restAlarmSound: false, breathingGuide: true });
             givenProgram([pompes()]);
             await openPlayer();
 
@@ -185,6 +187,50 @@ describe('Lecteur de séance', () => {
 
             await press('Suivant');
             expect(mockScheduleRestAlarms).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('guide de respiration', () => {
+        const pompes = () => makeStep({ exerciseName: 'Pompes', sets: 2, restAfterSetSeconds: 30 });
+
+        it('rythme le repos : inspire 4 s, expire 6 s', async () => {
+            givenProgram([pompes()]);
+            await openPlayer();
+
+            await press('Suivant');
+            expect(screen.getByText('Inspire…', { includeHiddenElements: true })).toBeTruthy();
+            await act(() => jest.advanceTimersByTime(4_000));
+            expect(screen.getByText('Expire…', { includeHiddenElements: true })).toBeTruthy();
+            await act(() => jest.advanceTimersByTime(6_000));
+            expect(screen.getByText('Inspire…', { includeHiddenElements: true })).toBeTruthy();
+        });
+
+        it('s’arrête une fois le repos dépassé', async () => {
+            givenProgram([pompes()]);
+            await openPlayer();
+
+            await press('Suivant');
+            await act(() => jest.advanceTimersByTime(40_000));
+            expect(screen.getByLabelText('Repos dépassé de 10 secondes')).toBeOnTheScreen();
+            expect(screen.queryByText(/Inspire…|Expire…/, { includeHiddenElements: true })).toBeNull();
+        });
+
+        it('n’apparaît pas pendant le placement', async () => {
+            givenProgram([pompes()]);
+            await openPlayer();
+
+            await press('Suivant');
+            await press('Passer le repos');
+            expect(screen.queryByText(/Inspire…|Expire…/, { includeHiddenElements: true })).toBeNull();
+        });
+
+        it('respecte la désactivation dans le profil', async () => {
+            jest.mocked(getPlayerSettings).mockResolvedValueOnce({ restAlarmSound: true, breathingGuide: false });
+            givenProgram([pompes()]);
+            await openPlayer();
+
+            await press('Suivant');
+            expect(screen.queryByText(/Inspire…|Expire…/, { includeHiddenElements: true })).toBeNull();
         });
     });
 

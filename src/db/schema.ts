@@ -96,4 +96,5 @@ export const profile = sqliteTable('profile', {
     id: text().primaryKey().default(sql`'singleton'`),
     heightCm: real(), // taille en cm (nullable si non défini)
     restAlarmSound: integer({ mode: 'boolean' }).notNull().default(true), // son de la notification de fin de repos
+    breathingGuide: integer({ mode: 'boolean' }).notNull().default(true), // guide de respiration pendant le repos
 });

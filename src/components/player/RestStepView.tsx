@@ -21,17 +21,25 @@ interface RestStepViewProps {
     totalSeconds: number;
     /** Repos fini mais pas repris : secondes au-delà de la fin. */
     overtimeSeconds?: number | null;
+    /** Guide de respiration (réglage du profil) ; jamais pendant le placement. */
+    breathing?: boolean;
     upcoming: ExerciseSet | null;
     skipLabel: string;
     onSkip: () => void;
 }
 
 // Lecteur — repos / placement : anneau ambre, carte « À suivre », bouton passer
-export function RestStepView({ label, remainingSeconds, totalSeconds, overtimeSeconds, upcoming, skipLabel, onSkip }: RestStepViewProps) {
+export function RestStepView({ label, remainingSeconds, totalSeconds, overtimeSeconds, breathing, upcoming, skipLabel, onSkip }: RestStepViewProps) {
     return (
         <View style={styles.root}>
             <View style={styles.center}>
-                <RestRing label={label} remainingSeconds={remainingSeconds} totalSeconds={totalSeconds} overtimeSeconds={overtimeSeconds} />
+                <RestRing
+                    label={label}
+                    remainingSeconds={remainingSeconds}
+                    totalSeconds={totalSeconds}
+                    overtimeSeconds={overtimeSeconds}
+                    breathing={breathing}
+                />
             </View>
 
             <View style={styles.bottom}>

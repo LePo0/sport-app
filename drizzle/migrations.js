@@ -86,6 +86,8 @@ const m0003 = `ALTER TABLE \`profile\` ADD \`restAlarmSound\` integer DEFAULT 1 
 
 const m0004 = `ALTER TABLE \`sessions\` ADD \`restOverrunSeconds\` integer DEFAULT 0 NOT NULL;`;
 
+const m0005 = `ALTER TABLE \`profile\` ADD \`breathingGuide\` integer DEFAULT 1 NOT NULL;`;
+
 export default {
 	journal,
 	migrations: {
@@ -93,6 +95,7 @@ export default {
 		m0001,
 		m0002,
 		m0003,
-		m0004
+		m0004,
+		m0005
 	}
 }

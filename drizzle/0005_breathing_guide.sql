@@ -1,0 +1,1 @@
+ALTER TABLE `profile` ADD `breathingGuide` integer DEFAULT 1 NOT NULL;

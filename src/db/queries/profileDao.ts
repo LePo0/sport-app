@@ -19,9 +19,17 @@ export async function upsertProfile(heightCm: number): Promise<void> {
     await db.insert(profile).values({ id: 'singleton', heightCm });
 }
 
-// Son de la notification de fin de repos : activé tant que rien n'est enregistré
-export async function getRestAlarmSound(): Promise<boolean> {
-    return (await getProfile())?.restAlarmSound ?? true;
+export interface PlayerSettings {
+    /** Sifflet de la notification de fin de repos. */
+    restAlarmSound: boolean;
+    /** Guide de respiration dans l'anneau de repos. */
+    breathingGuide: boolean;
+}
+
+// Réglages du lecteur : tous activés tant que rien n'est enregistré
+export async function getPlayerSettings(): Promise<PlayerSettings> {
+    const row = await getProfile();
+    return { restAlarmSound: row?.restAlarmSound ?? true, breathingGuide: row?.breathingGuide ?? true };
 }
 
 export async function setRestAlarmSound(enabled: boolean): Promise<void> {
@@ -29,4 +37,11 @@ export async function setRestAlarmSound(enabled: boolean): Promise<void> {
         .insert(profile)
         .values({ id: 'singleton', restAlarmSound: enabled })
         .onConflictDoUpdate({ target: profile.id, set: { restAlarmSound: enabled } });
+}
+
+export async function setBreathingGuide(enabled: boolean): Promise<void> {
+    await db
+        .insert(profile)
+        .values({ id: 'singleton', breathingGuide: enabled })
+        .onConflictDoUpdate({ target: profile.id, set: { breathingGuide: enabled } });
 }

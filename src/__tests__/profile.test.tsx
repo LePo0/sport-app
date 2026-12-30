@@ -1,11 +1,16 @@
 import { Alert } from 'react-native';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import ProfileScreen from '../app/profile';
-import { getProfile, setRestAlarmSound, upsertProfile } from '../db/queries/profileDao';
+import { getProfile, setBreathingGuide, setRestAlarmSound, upsertProfile } from '../db/queries/profileDao';
 import { addWeightEntry, deleteWeightEntry, getAllWeightEntries } from '../db/queries/weightEntryDao';
 import { WeightEntry } from '../types/profile';
 
-jest.mock('../db/queries/profileDao', () => ({ getProfile: jest.fn(), upsertProfile: jest.fn(), setRestAlarmSound: jest.fn() }));
+jest.mock('../db/queries/profileDao', () => ({
+    getProfile: jest.fn(),
+    upsertProfile: jest.fn(),
+    setRestAlarmSound: jest.fn(),
+    setBreathingGuide: jest.fn(),
+}));
 jest.mock('../db/queries/weightEntryDao', () => ({
     getAllWeightEntries: jest.fn(),
     addWeightEntry: jest.fn(),
@@ -15,6 +20,7 @@ jest.mock('../db/queries/weightEntryDao', () => ({
 const mockGetProfile = jest.mocked(getProfile);
 const mockUpsertProfile = jest.mocked(upsertProfile);
 const mockSetRestAlarmSound = jest.mocked(setRestAlarmSound);
+const mockSetBreathingGuide = jest.mocked(setBreathingGuide);
 const mockGetEntries = jest.mocked(getAllWeightEntries);
 const mockAddEntry = jest.mocked(addWeightEntry);
 const mockDeleteEntry = jest.mocked(deleteWeightEntry);
@@ -23,8 +29,8 @@ const mockDeleteEntry = jest.mocked(deleteWeightEntry);
 const latest: WeightEntry = { id: 'w2', date: new Date(2024, 0, 10).getTime(), weightKg: 75 };
 const previous: WeightEntry = { id: 'w1', date: new Date(2024, 0, 3).getTime(), weightKg: 76.4 };
 
-function givenData(heightCm: number | null, entries: WeightEntry[], restAlarmSound = true) {
-    mockGetProfile.mockResolvedValue(heightCm === null ? null : { id: 'singleton', heightCm, restAlarmSound });
+function givenData(heightCm: number | null, entries: WeightEntry[], restAlarmSound = true, breathingGuide = true) {
+    mockGetProfile.mockResolvedValue(heightCm === null ? null : { id: 'singleton', heightCm, restAlarmSound, breathingGuide });
     mockGetEntries.mockResolvedValue(entries);
 }
 
@@ -44,6 +50,7 @@ beforeEach(() => {
     alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     mockUpsertProfile.mockResolvedValue();
     mockSetRestAlarmSound.mockResolvedValue();
+    mockSetBreathingGuide.mockResolvedValue();
     mockAddEntry.mockResolvedValue('w3');
     mockDeleteEntry.mockResolvedValue();
 });
@@ -94,7 +101,7 @@ describe('Profil', () => {
         it('enregistre la taille au blur, avec une virgule décimale', async () => {
             givenData(null, [latest]);
             await renderProfile();
-            mockGetProfile.mockResolvedValue({ id: 'singleton', heightCm: 175.5, restAlarmSound: true });
+            mockGetProfile.mockResolvedValue({ id: 'singleton', heightCm: 175.5, restAlarmSound: true, breathingGuide: true });
 
             await editHeight('175,5');
 
@@ -268,6 +275,29 @@ describe('Profil', () => {
 
             expect(soundSwitch()).toHaveProp('value', false);
             expect(alertSpy).toHaveBeenCalledWith('Erreur', "Impossible d'enregistrer le réglage");
+        });
+    });
+
+    describe('guide de respiration', () => {
+        const breathingSwitch = () => screen.getByRole('switch', { name: 'Guide de respiration' });
+
+        it('est activé par défaut, même sans profil', async () => {
+            givenData(null, []);
+            await renderProfile();
+            expect(breathingSwitch()).toHaveProp('value', true);
+        });
+
+        it('se désactive sans toucher au son', async () => {
+            givenData(175, [], false, true);
+            await renderProfile();
+
+            await fireEvent(breathingSwitch(), 'valueChange', false);
+            await flush();
+
+            expect(mockSetBreathingGuide).toHaveBeenCalledWith(false);
+            expect(breathingSwitch()).toHaveProp('value', false);
+            expect(screen.getByRole('switch', { name: 'Son de fin de repos' })).toHaveProp('value', false);
+            expect(mockSetRestAlarmSound).not.toHaveBeenCalled();
         });
     });
 });

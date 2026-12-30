@@ -36,6 +36,13 @@
       "when": 1798493496642,
       "tag": "0004_rest_overrun",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798628103231,
+      "tag": "0005_breathing_guide",
+      "breakpoints": true
     }
   ]
 }

@@ -4,7 +4,7 @@ import { colors } from '../theme/colors';
 import { fonts, type } from '../theme/typography';
 import { radius, space } from '../theme/layout';
 import { calculateBmi, getBmiCategory } from '../services/bmi';
-import { getProfile, setRestAlarmSound, upsertProfile } from '../db/queries/profileDao';
+import { getProfile, setBreathingGuide, setRestAlarmSound, upsertProfile } from '../db/queries/profileDao';
 import { addWeightEntry, deleteWeightEntry, getAllWeightEntries } from '../db/queries/weightEntryDao';
 import { Profile, WeightEntry } from '../types/profile';
 import { Screen } from '../components/ui/Screen';
@@ -43,16 +43,27 @@ export default function ProfileScreen() {
         loadData().catch(console.error).finally(() => setIsLoading(false));
     }, [loadData]);
 
-    const restAlarmSound = profile?.restAlarmSound ?? true;
+    // Réglages du lecteur : tous activés tant que rien n'est enregistré
+    const settings = {
+        restAlarmSound: profile?.restAlarmSound ?? true,
+        breathingGuide: profile?.breathingGuide ?? true,
+    };
 
-    const toggleRestAlarmSound = async (enabled: boolean) => {
+    const toggleSetting = async (key: keyof typeof settings, enabled: boolean, save: (value: boolean) => Promise<void>) => {
+        const withValue = (value: boolean) => (prev: Profile | null): Profile => ({
+            id: 'singleton',
+            heightCm: prev?.heightCm ?? null,
+            restAlarmSound: prev?.restAlarmSound ?? true,
+            breathingGuide: prev?.breathingGuide ?? true,
+            [key]: value,
+        });
         // Affichage immédiat ; rétabli si l'enregistrement échoue
-        setProfile((prev) => ({ id: 'singleton', heightCm: prev?.heightCm ?? null, restAlarmSound: enabled }));
+        setProfile(withValue(enabled));
         try {
-            await setRestAlarmSound(enabled);
+            await save(enabled);
         } catch (error) {
             console.error(error);
-            setProfile((prev) => (prev ? { ...prev, restAlarmSound: !enabled } : prev));
+            setProfile(withValue(!enabled));
             Alert.alert('Erreur', "Impossible d'enregistrer le réglage");
         }
     };
@@ -242,21 +253,18 @@ export default function ProfileScreen() {
             {/* Séance : réglages du lecteur */}
             <View style={s.section}>
                 <SectionLabel>Séance</SectionLabel>
-                <Surface radius={radius.xl} style={s.settingRow}>
-                    <View style={s.settingText}>
-                        <Text style={s.settingLabel}>Son de fin de repos</Text>
-                        <Text style={s.meta}>
-                            Sifflet quand le repos se termine hors de l'app. Sans le son, le téléphone vibre seulement.
-                        </Text>
-                    </View>
-                    <Switch
-                        value={restAlarmSound}
-                        onValueChange={toggleRestAlarmSound}
-                        trackColor={{ false: colors.surface2, true: colors.accentMuted }}
-                        thumbColor={restAlarmSound ? colors.accent : colors.text2}
-                        accessibilityLabel="Son de fin de repos"
-                    />
-                </Surface>
+                <SettingRow
+                    label="Guide de respiration"
+                    description="Pendant le repos, un cercle rythme la respiration : inspire 4 s, expire 6 s."
+                    value={settings.breathingGuide}
+                    onChange={(enabled) => toggleSetting('breathingGuide', enabled, setBreathingGuide)}
+                />
+                <SettingRow
+                    label="Son de fin de repos"
+                    description="Sifflet quand le repos se termine hors de l'app. Sans le son, le téléphone vibre seulement."
+                    value={settings.restAlarmSound}
+                    onChange={(enabled) => toggleSetting('restAlarmSound', enabled, setRestAlarmSound)}
+                />
             </View>
 
             <ConfirmDialog
@@ -268,6 +276,29 @@ export default function ProfileScreen() {
                 onCancel={() => setDeleteTarget(null)}
             />
         </Screen>
+    );
+}
+
+function SettingRow({ label, description, value, onChange }: {
+    label: string;
+    description: string;
+    value: boolean;
+    onChange: (enabled: boolean) => void;
+}) {
+    return (
+        <Surface radius={radius.xl} style={s.settingRow}>
+            <View style={s.settingText}>
+                <Text style={s.settingLabel}>{label}</Text>
+                <Text style={s.meta}>{description}</Text>
+            </View>
+            <Switch
+                value={value}
+                onValueChange={onChange}
+                trackColor={{ false: colors.surface2, true: colors.accentMuted }}
+                thumbColor={value ? colors.accent : colors.text2}
+                accessibilityLabel={label}
+            />
+        </Surface>
     );
 }
 

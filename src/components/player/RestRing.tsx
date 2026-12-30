@@ -5,6 +5,8 @@ import { colors } from '../../theme/colors';
 import { glow } from '../../theme/glow';
 import { type } from '../../theme/typography';
 import { formatClock } from '../../services/format';
+import { breathingPhaseAt } from '../../services/breathing';
+import { BreathingGuide } from './BreathingGuide';
 
 interface RestRingProps {
     label: string;
@@ -12,6 +14,8 @@ interface RestRingProps {
     totalSeconds: number;
     /** Au-delà de la fin : l'anneau, vide, affiche « +0:47 » sous « Repos dépassé ». */
     overtimeSeconds?: number | null;
+    /** Guide de respiration dans l'anneau (repos uniquement, pas une fois le repos dépassé). */
+    breathing?: boolean;
     size?: number;
 }
 
@@ -22,8 +26,9 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const ratio = (seconds: number, total: number) => (total > 0 ? Math.min(1, Math.max(0, seconds / total)) : 0);
 
 // Anneau de compte à rebours ambre : l'élément lumineux de l'écran de repos
-export function RestRing({ label, remainingSeconds, totalSeconds, overtimeSeconds, size = 250 }: RestRingProps) {
+export function RestRing({ label, remainingSeconds, totalSeconds, overtimeSeconds, breathing = false, size = 250 }: RestRingProps) {
     const isOvertime = !!overtimeSeconds && overtimeSeconds > 0;
+    const breath = breathing && !isOvertime && remainingSeconds > 0 ? breathingPhaseAt(totalSeconds - remainingSeconds) : null;
     const r = (size - STROKE) / 2;
     const circumference = 2 * Math.PI * r;
 
@@ -76,10 +81,17 @@ export function RestRing({ label, remainingSeconds, totalSeconds, overtimeSecond
                     strokeDashoffset={strokeDashoffset}
                 />
             </Svg>
+            {breath ? <BreathingGuide phase={breath.phase} secondsLeft={breath.secondsLeft} size={size - STROKE * 6} /> : null}
             <Text style={styles.label}>{isOvertime ? 'Repos dépassé' : label}</Text>
             <Text style={[styles.time, isOvertime && styles.timeOver]} numberOfLines={1} adjustsFontSizeToFit>
                 {isOvertime ? `+${formatClock(overtimeSeconds)}` : formatClock(remainingSeconds)}
             </Text>
+            {/* Consigne visuelle : déjà portée par le libellé du minuteur, pas annoncée à chaque phase */}
+            {breath ? (
+                <Text style={styles.breath} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                    {breath.phase === 'inhale' ? 'Inspire…' : 'Expire…'}
+                </Text>
+            ) : null}
         </View>
     );
 }
@@ -92,4 +104,5 @@ const styles = StyleSheet.create({
     // Chiffres à chasse fixe : le compte à rebours ne bouge pas d'une seconde à l'autre
     time: { ...type.displayM, fontVariant: ['tabular-nums'], color: colors.text, maxWidth: '80%', textAlign: 'center' },
     timeOver: { color: colors.rest },
+    breath: { ...type.bodyMedium, color: colors.text2, marginTop: 2 },
 });

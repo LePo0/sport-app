@@ -7,7 +7,7 @@ import { type } from '../../../theme/typography';
 import { space } from '../../../theme/layout';
 import { getProgramById } from '../../../db/queries/programDao';
 import { getStepsForProgram } from '../../../db/queries/programStepDao';
-import { getRestAlarmSound } from '../../../db/queries/profileDao';
+import { getPlayerSettings } from '../../../db/queries/profileDao';
 import { createSession } from '../../../db/queries/sessionDao';
 import { MetricType } from '../../../types/enums';
 import { StepWithExercise } from '../../../types/program';
@@ -50,6 +50,7 @@ export default function ProgramPlayerScreen() {
     const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
     // Repos fini mais pas repris : secondes au-delà de la fin (« +0:47 »)
     const [overtimeSeconds, setOvertimeSeconds] = useState<number | null>(null);
+    const [breathingGuide, setBreathingGuide] = useState(true);
     const [isPlacementPhase, setIsPlacementPhase] = useState(false);
     const [placementTargetIndex, setPlacementTargetIndex] = useState<number | null>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -57,7 +58,7 @@ export default function ProgramPlayerScreen() {
     const [isQuitDialogVisible, setIsQuitDialogVisible] = useState(false);
     const whistlePlayer = useAudioPlayer(require('../../../../assets/sounds/whistle.mp3'));
     // WAV et non MP3 : le MP3 ajoute un delai d'encodage qui cree un trou au rebouclage
-    const clockTicPlayer = useAudioPlayer(require('../../../../assets/sounds/clock-ticking.wav'));
+    const clockTicPlayer = useAudioPlayer(require('../../../../assets/sounds/tic-tac.wav'));
 
     const currentAction = sequence[currentIndex] ?? null;
     const isSequenceFinished = sequence.length > 0 && currentIndex >= sequence.length;
@@ -90,8 +91,12 @@ export default function ProgramPlayerScreen() {
         loadPlayerData().catch(console.error);
         // Demande l'autorisation des notifications dès l'ouverture, pas au premier repos
         prepareRestAlarms().catch(console.error);
-        getRestAlarmSound()
-            .then((enabled) => { restAlarmSoundRef.current = enabled; })
+        getPlayerSettings()
+            .then((settings) => {
+                if (!isMounted) return;
+                restAlarmSoundRef.current = settings.restAlarmSound;
+                setBreathingGuide(settings.breathingGuide);
+            })
             .catch(console.error);
 
         return () => {
@@ -431,6 +436,7 @@ export default function ProgramPlayerScreen() {
                 remainingSeconds={remainingSeconds ?? currentAction.durationSeconds}
                 totalSeconds={currentAction.durationSeconds}
                 overtimeSeconds={overtimeSeconds}
+                breathing={breathingGuide}
                 upcoming={findNextExerciseSet(sequence, currentIndex)}
                 skipLabel={overtimeSeconds ? 'Reprendre la séance' : 'Passer le repos'}
                 onSkip={handleNext}
