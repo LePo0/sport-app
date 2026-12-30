@@ -28,7 +28,8 @@ export async function createSession(
     totalDurationSeconds: number,
     rounds: number,
     restBetweenRoundsSeconds: number,
-    steps: SessionStepInput[]
+    steps: SessionStepInput[],
+    restOverrunSeconds = 0
 ): Promise<string> {
     const id = generateId();
 
@@ -42,6 +43,7 @@ export async function createSession(
             totalDurationSeconds,
             rounds,
             restBetweenRoundsSeconds,
+            restOverrunSeconds,
         });
 
         if (steps.length > 0) {
@@ -202,6 +204,7 @@ export async function getSessionDetail(sessionId: string): Promise<{
     totalDurationSeconds: number;
     rounds: number;
     restBetweenRoundsSeconds: number;
+    restOverrunSeconds: number;
 } | null> {
     const row = await db
         .select({
@@ -212,6 +215,7 @@ export async function getSessionDetail(sessionId: string): Promise<{
             totalDurationSeconds: sessions.totalDurationSeconds,
             rounds: sessions.rounds,
             restBetweenRoundsSeconds: sessions.restBetweenRoundsSeconds,
+            restOverrunSeconds: sessions.restOverrunSeconds,
         })
         .from(sessions)
         .where(eq(sessions.id, sessionId))

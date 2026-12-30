@@ -58,6 +58,7 @@ export const sessions = sqliteTable('sessions', {
     totalDurationSeconds: integer().notNull(),
     rounds: integer().notNull().default(1), // snapshot du nombre de tours joués
     restBetweenRoundsSeconds: integer().notNull().default(0), // snapshot du repos entre tours
+    restOverrunSeconds: integer().notNull().default(0), // repos dépassés, au-delà de la marge (0 avant la 1.3.0 : non mesuré)
 });
 
 /**
@@ -94,4 +95,6 @@ export const weightEntries = sqliteTable('weightEntries', {
 export const profile = sqliteTable('profile', {
     id: text().primaryKey().default(sql`'singleton'`),
     heightCm: real(), // taille en cm (nullable si non défini)
+    restAlarmSound: integer({ mode: 'boolean' }).notNull().default(true), // son de la notification de fin de repos
+    breathingGuide: integer({ mode: 'boolean' }).notNull().default(true), // guide de respiration pendant le repos
 });

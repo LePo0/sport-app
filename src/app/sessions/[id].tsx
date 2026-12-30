@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { colors } from '../../theme/colors';
-import { type } from '../../theme/typography';
+import { fonts, type } from '../../theme/typography';
 import { space } from '../../theme/layout';
 import { getSessionDetail, getSessionSteps } from '../../db/queries/sessionDao';
 import { getStepsForProgram } from '../../db/queries/programStepDao';
@@ -118,6 +118,11 @@ export default function SessionDetailScreen() {
                 <Stat value={totalReps(playedSteps, session.rounds)} label="répétitions" />
             </View>
 
+            {/* 0 aussi pour les séances d'avant la mesure : rien n'est affiché */}
+            {session.restOverrunSeconds > 0 ? (
+                <Text style={s.restOverrun}>Repos dépassés de {formatSeconds(session.restOverrunSeconds)} au total</Text>
+            ) : null}
+
             <View style={s.section}>
                 <SectionLabel>Séquence jouée</SectionLabel>
                 <StepList steps={playedSteps} keyOf={(step) => String(step.id)} />
@@ -184,6 +189,7 @@ const s = StyleSheet.create({
     title: { ...type.screenTitle, color: colors.text },
     meta: { ...type.meta, color: colors.text2 },
     stats: { flexDirection: 'row', gap: space.sm },
+    restOverrun: { ...type.meta, fontFamily: fonts.bodySemi, color: colors.rest, marginTop: -space.sm },
     section: { gap: 10 },
     stepGap: { height: space.sm },
 });

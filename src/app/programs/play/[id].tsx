@@ -7,6 +7,7 @@ import { type } from '../../../theme/typography';
 import { space } from '../../../theme/layout';
 import { getProgramById } from '../../../db/queries/programDao';
 import { getStepsForProgram } from '../../../db/queries/programStepDao';
+import { getPlayerSettings } from '../../../db/queries/profileDao';
 import { createSession } from '../../../db/queries/sessionDao';
 import { MetricType } from '../../../types/enums';
 import { StepWithExercise } from '../../../types/program';
@@ -19,16 +20,25 @@ import { ExerciseStepView, NextInfo } from '../../../components/player/ExerciseS
 import { RestStepView } from '../../../components/player/RestStepView';
 import { FinishView } from '../../../components/player/FinishView';
 import { computeFinishStats } from '../../../services/finishStats';
+import { countedRestOverrun, LATE_END_TOLERANCE_MS, secondsSince, secondsUntil } from '../../../services/countdown';
+import { cancelRestAlarms, prepareRestAlarms, scheduleRestAlarms } from '../../../services/restAlarm';
 
 type ExerciseSet = Extract<PlayerAction, { kind: 'exercise-set' }>;
 
 const PLACEMENT_SECONDS = 10;
+// Rafraîchissement de l'affichage ; la valeur vient toujours de l'heure de fin
+const TICK_MS = 250;
 
 export default function ProgramPlayerScreen() {
     const { id } = useLocalSearchParams<{ id?: string }>();
     const router = useRouter();
     const sessionStartTimeRef = useRef(Date.now());
     const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    // Réglage du profil, lu à l'ouverture ; sifflet par défaut
+    const restAlarmSoundRef = useRef(true);
+    // Fin du repos en cours (null hors repos) et total des repos dépassés de la séance
+    const restEndsAtRef = useRef<number | null>(null);
+    const restOverrunRef = useRef(0);
 
     const [programId, setProgramId] = useState<string | null>(id ?? null);
     const [programName, setProgramName] = useState('');
@@ -38,6 +48,9 @@ export default function ProgramPlayerScreen() {
     const [sequence, setSequence] = useState<PlayerAction[]>([]);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+    // Repos fini mais pas repris : secondes au-delà de la fin (« +0:47 »)
+    const [overtimeSeconds, setOvertimeSeconds] = useState<number | null>(null);
+    const [breathingGuide, setBreathingGuide] = useState(true);
     const [isPlacementPhase, setIsPlacementPhase] = useState(false);
     const [placementTargetIndex, setPlacementTargetIndex] = useState<number | null>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -45,7 +58,7 @@ export default function ProgramPlayerScreen() {
     const [isQuitDialogVisible, setIsQuitDialogVisible] = useState(false);
     const whistlePlayer = useAudioPlayer(require('../../../../assets/sounds/whistle.mp3'));
     // WAV et non MP3 : le MP3 ajoute un delai d'encodage qui cree un trou au rebouclage
-    const clockTicPlayer = useAudioPlayer(require('../../../../assets/sounds/clock-ticking.wav'));
+    const clockTicPlayer = useAudioPlayer(require('../../../../assets/sounds/tic-tac.wav'));
 
     const currentAction = sequence[currentIndex] ?? null;
     const isSequenceFinished = sequence.length > 0 && currentIndex >= sequence.length;
@@ -76,6 +89,15 @@ export default function ProgramPlayerScreen() {
         }
 
         loadPlayerData().catch(console.error);
+        // Demande l'autorisation des notifications dès l'ouverture, pas au premier repos
+        prepareRestAlarms().catch(console.error);
+        getPlayerSettings()
+            .then((settings) => {
+                if (!isMounted) return;
+                restAlarmSoundRef.current = settings.restAlarmSound;
+                setBreathingGuide(settings.breathingGuide);
+            })
+            .catch(console.error);
 
         return () => {
             isMounted = false;
@@ -86,24 +108,24 @@ export default function ProgramPlayerScreen() {
     useEffect(() => {
         clearTimer();
         stopClockTicLoop();
+        restEndsAtRef.current = null;
+        setOvertimeSeconds(null);
 
         if (isPlacementPhase) {
+            const endsAt = Date.now() + PLACEMENT_SECONDS * 1000;
             setRemainingSeconds(PLACEMENT_SECONDS);
             intervalRef.current = setInterval(() => {
-                setRemainingSeconds((prev) => {
-                    if (prev === null) return null;
-                    if (prev <= 1) {
-                        clearTimer();
-                        setIsPlacementPhase(false);
-                        if (placementTargetIndex !== null) {
-                            setCurrentIndex(placementTargetIndex);
-                            setPlacementTargetIndex(null);
-                        }
-                        return 0;
+                const left = secondsUntil(endsAt, Date.now());
+                setRemainingSeconds(left);
+                if (left === 0) {
+                    clearTimer();
+                    setIsPlacementPhase(false);
+                    if (placementTargetIndex !== null) {
+                        setCurrentIndex(placementTargetIndex);
+                        setPlacementTargetIndex(null);
                     }
-                    return prev - 1;
-                });
-            }, 1000);
+                }
+            }, TICK_MS);
 
             return () => {
                 clearTimer();
@@ -127,6 +149,9 @@ export default function ProgramPlayerScreen() {
         const duration = currentAction.kind === 'exercise-set'
             ? currentAction.step.durationSeconds ?? 0
             : currentAction.durationSeconds;
+        // Heure de fin fixée au départ : le décompte reste juste si l'app passe en arrière-plan
+        // (Android y suspend les timers JS) ; au retour, il reprend à la bonne valeur
+        const endsAt = Date.now() + duration * 1000;
 
         setRemainingSeconds(duration);
 
@@ -135,22 +160,48 @@ export default function ProgramPlayerScreen() {
             startClockTicLoop();
         }
 
-        // Le compte à rebours est piloté par une variable locale : les effets sonores
-        // ne doivent pas vivre dans un updater de state (rejoué en dev/StrictMode)
-        let secondsLeft = duration;
+        // Repos : la fin et une relance sonnent aussi hors de l'app (téléphone verrouillé, scroll…)
+        let alarmIds: Promise<string[]> | null = null;
+        if (isRest && duration > 0) {
+            alarmIds = scheduleRestAlarms({
+                endsAt,
+                upNext: describeUpNext(sequence, currentIndex),
+                sound: restAlarmSoundRef.current,
+            });
+        }
+
+        if (isRest) restEndsAtRef.current = endsAt;
+
+        // Les effets sonores ne vivent pas dans un updater de state (rejoué en dev/StrictMode)
+        let lastShown = duration;
+        let lastOvertime = 0;
         intervalRef.current = setInterval(() => {
-            secondsLeft = secondsLeft > 0 ? secondsLeft - 1 : 0;
-            setRemainingSeconds(secondsLeft);
-            if (secondsLeft === 0) {
-                clearTimer();
-                stopClockTicLoop();
-                playWhistle();
+            const now = Date.now();
+            const left = secondsUntil(endsAt, now);
+            if (left !== lastShown) {
+                lastShown = left;
+                setRemainingSeconds(left);
+                if (left === 0) {
+                    stopClockTicLoop();
+                    // Fin atteinte hors de l'app : la notification a déjà sonné, pas de sifflet en retard
+                    if (now - endsAt < LATE_END_TOLERANCE_MS) playWhistle();
+                    // Exercice au temps : terminé ; repos : le temps dépassé continue de défiler
+                    if (!isRest) clearTimer();
+                }
             }
-        }, 1000);
+            if (isRest && left === 0) {
+                const overtime = secondsSince(endsAt, now);
+                if (overtime !== lastOvertime) {
+                    lastOvertime = overtime;
+                    setOvertimeSeconds(overtime);
+                }
+            }
+        }, TICK_MS);
 
         return () => {
             clearTimer();
             stopClockTicLoop();
+            alarmIds?.then(cancelRestAlarms).catch(console.error);
         };
     }, [currentIndex, currentAction, isSequenceFinished, isPlacementPhase, placementTargetIndex]);
 
@@ -211,6 +262,10 @@ export default function ProgramPlayerScreen() {
 
     function handleNext() {
         clearTimer();
+        if (currentAction?.kind === 'rest' && restEndsAtRef.current !== null) {
+            restOverrunRef.current += countedRestOverrun(restEndsAtRef.current, Date.now());
+            restEndsAtRef.current = null;
+        }
         const nextIndex = currentIndex + 1;
         if (nextIndex >= sequence.length) {
             setCurrentIndex(nextIndex);
@@ -274,7 +329,8 @@ export default function ProgramPlayerScreen() {
                     durationSeconds: step.durationSeconds,
                     restAfterSetSeconds: step.restAfterSetSeconds,
                     restAfterExerciseSeconds: step.restAfterExerciseSeconds,
-                }))
+                })),
+                restOverrunRef.current
             );
             clearTimer();
             goBack();
@@ -333,6 +389,7 @@ export default function ProgramPlayerScreen() {
                     programName={programName}
                     elapsedSeconds={elapsedSeconds}
                     stats={finishStats}
+                    restOverrunSeconds={restOverrunRef.current}
                     isSaving={isSavingSession}
                     onSave={handleFinish}
                     onBonusRound={handleAddAnotherRound}
@@ -378,8 +435,10 @@ export default function ProgramPlayerScreen() {
                 label="Repos"
                 remainingSeconds={remainingSeconds ?? currentAction.durationSeconds}
                 totalSeconds={currentAction.durationSeconds}
+                overtimeSeconds={overtimeSeconds}
+                breathing={breathingGuide}
                 upcoming={findNextExerciseSet(sequence, currentIndex)}
-                skipLabel="Passer le repos"
+                skipLabel={overtimeSeconds ? 'Reprendre la séance' : 'Passer le repos'}
                 onSkip={handleNext}
             />
         );
@@ -402,6 +461,13 @@ export default function ProgramPlayerScreen() {
             {quitDialog}
         </Screen>
     );
+}
+
+// « Pompes · série 2 sur 4 » pour la notification de fin de repos
+function describeUpNext(sequence: PlayerAction[], fromIndex: number): string | null {
+    const next = findNextExerciseSet(sequence, fromIndex);
+    if (!next?.step.exerciseName) return null;
+    return `${next.step.exerciseName} · série ${next.setIndex + 1} sur ${next.totalSets}`;
 }
 
 function findNextExerciseSet(sequence: PlayerAction[], fromIndex: number): ExerciseSet | null {
